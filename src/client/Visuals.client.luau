@@ -17,6 +17,10 @@ Run.RenderStepped:Connect(function(dt)
  for m,r in pairs(rigs) do
   if not m.Parent then rigs[m]=nil;continue end
   local target=r.root.CFrame;local old=r.cf.Position
+  local distance=(target.Position-workspace.CurrentCamera.CFrame.Position).Magnitude
+  r.elapsed=(r.elapsed or 0)+dt
+  if r.elapsed<(distance>220 and .65 or distance>95 and .12 or distance>55 and .05 or 0) then continue end
+  local dt=math.min(r.elapsed,.25);r.elapsed=0
   if (target.Position-old).Magnitude>35 then r.cf=target else r.cf=r.cf:Lerp(target,1-math.exp(-18*dt)) end
   local d=r.cf.Position-old;local speed=Vector3.new(d.X,0,d.Z).Magnitude/math.max(dt,.001);r.speed+=(math.min(speed,30)-r.speed)*(1-math.exp(-9*dt));local gait=math.clamp(r.speed/7,0,1);r.phase+=dt*r.speed*(m.Name=="Bear" and 1.24 or m.Name=="Fox" and 1.89 or 1.55)
   local sc=r.scale;local base=r.cf*CFrame.new(0,-1.7*sc,0);local age=workspace:GetServerTimeNow()-(m:GetAttribute("AttackAt") or -100);local strike,shift=0,0
@@ -54,6 +58,18 @@ Run.RenderStepped:Connect(function(dt)
    local g=v.group;local off=chest
    if g=="head" then local pivot=Vector3.new(0,2.6,-1.3)*sc;off*=CFrame.new(pivot)*CFrame.Angles(-strike*.48+math.sin(r.phase)*.06*gait+breath*.03,.11*math.sin(os.clock()*1.3)*(1-gait),recoil*.13)*CFrame.new(-pivot)
    elseif g=="tail" then local pivot=Vector3.new(0,2,1.8)*sc;off*=CFrame.new(pivot)*CFrame.Angles(0,math.sin(os.clock()*2+r.phase*.3)*(m.Name=="Fox" and .42 or .2),0)*CFrame.new(-pivot)
+   elseif g and g:sub(1,4)=="wing" then
+    local side=tonumber(g:sub(5))
+    local pivot=CFrame.new(.78*side*sc,2.48*sc,0)
+    off*=pivot*CFrame.Angles(0,0,side*(breath*.12+math.sin(os.clock()*10)*gait*.52))*pivot:Inverse()
+   elseif g and g:sub(1,3)=="arm" then
+    local side=tonumber(g:sub(4))
+    local mood=m:GetAttribute("Mood")
+    local pivot=CFrame.new(1.21*side,3.41,0)
+    local angle=-side*math.sin(r.phase)*gait*.73
+    if mood=="Offering food" then angle=1.24+breath*.08 end
+    local wave=mood=="Waving" and side==1 and 2.4+math.sin(os.clock()*10)*.4 or 0
+    off*=pivot*CFrame.Angles(angle,0,wave)*pivot:Inverse()
    elseif g and g~="body" then
     local x,z=string.match(g,"([^:]+):([^:]+)")
     x=tonumber(x)

@@ -77,7 +77,7 @@ local function updateHud(s,g)
  edge(crest,accent)
  letter.TextColor3=accent
  letter.Text=g and g.species:sub(1,1) or 'B'
- title.Text=g and (g.species..'   /   Lv. '..g.level) or 'BEASTBOUND'
+ title.Text=g and (C.Bestiary.title(g)..'   /   Lv. '..g.level) or 'BEASTBOUND'
  sub.Text=g and string.upper(g.element..'   •   '..(live and s.mode or 'Dismissed')) or 'FIRST COMPANION'
  hint.Text=g and 'Press T to summon your companion.' or 'Approach a beginner beast.\nPress B to tame, then repeat the calls.'
  hint.Visible=not live
@@ -218,9 +218,10 @@ edge(panel,gold)
 local panelScale=Instance.new('UIScale',panel)
 local content=Instance.new('Frame');content.BackgroundTransparency=1;content.Size=UDim2.new(1,-20,1,-60);content.Position=UDim2.fromOffset(10,50);content.Parent=panel
 local mode='Inventory';local rebuild
-local journalTab=button(panel,'CREATURES',UDim2.new(.34,-10,0,36),UDim2.fromOffset(8,7),function() mode='Inventory';rebuild() end)
-local treeTab=button(panel,'POWER TREE',UDim2.new(.34,-10,0,36),UDim2.new(.34,6,0,7),function() mode='Tree';rebuild() end)
+local journalTab=button(panel,'CREATURES',UDim2.new(.26,-10,0,36),UDim2.fromOffset(8,7),function() mode='Inventory';rebuild() end)
+local treeTab=button(panel,'POWER TREE',UDim2.new(.26,-10,0,36),UDim2.new(.26,6,0,7),function() mode='Tree';rebuild() end)
 button(panel,'Close',UDim2.new(.23,-8,0,36),UDim2.new(.77,0,0,7),function() panel.Visible=false end)
+local guideTab=button(panel,'J   FIELD GUIDE',UDim2.new(.25,-10,0,36),UDim2.new(.52,4,0,7),function() mode='Guide';rebuild() end)
 local branches={'Offense','Defense','Mobility','Elemental','Utility','Evolution'}
 local colors={Color3.fromRGB(184,65,57),Color3.fromRGB(55,112,185),Color3.fromRGB(174,133,43),Color3.fromRGB(135,74,190),Color3.fromRGB(46,142,92),Color3.fromRGB(193,99,45)}
 local inspected,preview,roster
@@ -239,7 +240,7 @@ local function drawJournal()
  if not g then index=state.active;g=active() end
  local accent=C.Colors[g.element]
  local isActive=index==state.active
- field(content,string.format('ROSTER   %02d / 12',#state.creatures),0,0,.31,.08,gold,14)
+ field(content,string.format('ROSTER   %02d / 72',#state.creatures),0,0,.31,.08,gold,14)
  roster=Instance.new('ScrollingFrame')
  roster.Name='Roster'
  roster.BackgroundTransparency=1
@@ -267,7 +268,7 @@ local function drawJournal()
  wash.Rotation=90
  page.BackgroundColor3=Color3.new(1,1,1)
  wash.Color=ColorSequence.new(ink:Lerp(accent,.23),ink)
- field(page,g.species..'   /   Lv. '..g.level,.02,.015,.96,.083,gold,24)
+ field(page,C.Bestiary.title(g)..'   /   Lv. '..g.level,.02,.015,.96,.083,gold,24)
  field(page,g.element..'   +   '..g.secondary..'     •     '..g.trait,.03,.105,.94,.055,frost,15)
  local vp=Instance.new('ViewportFrame')
  vp.Name='Portrait'
@@ -278,7 +279,7 @@ local function drawJournal()
  vp.LightColor=Color3.fromRGB(255,236,205)
  vp.LightDirection=Vector3.new(-1,-1,1)
  vp.Parent=page
- local rig=Rig.new(g.species,accent,g.seed)
+ local rig=Rig.new(g.species,accent,g.seed,g)
  rig.model.Parent=vp
  Rig.pose(rig,Vector3.zero,0,false,false,0)
  local cam=Instance.new('Camera',vp)
@@ -292,7 +293,7 @@ local function drawJournal()
  end
  vp:GetPropertyChangedSignal('AbsoluteSize'):Connect(focus)
  focus()
- preview={rig=rig,age=0,elapsed=0,speed=({Bear=1.7,Wolf=2.25,Fox=3})[g.species]}
+ preview={rig=rig,age=0,elapsed=0,speed=({Bear=1.7,Wolf=2.25,Fox=3})[C.Species[g.species].style]}
  local needed=g.level*50
  field(page,string.format('%d / %d XP',g.xp,needed),.05,.55,.9,.055,frost,14)
  local track=frame(page,UDim2.fromScale(.84,.016),UDim2.fromScale(.08,.62),ink)
@@ -305,7 +306,7 @@ local function drawJournal()
  Instance.new('UICorner',fill)
  preview.mastery=g.mastery or 0
  preview.info=field(page,string.format('%d skill points     •     %d mastery',g.points,g.mastery or 0),.03,.66,.94,.062,gold,16)
- field(page,'Genetic seed   '..g.seed,.04,.74,.92,.048,frost,12)
+ field(page,g.genes.rarity..(g.genes.mutation and '  •  Mutant' or '')..'   /   '..math.round(g.genes.size*100)..'% size    •    Seed '..g.seed,.04,.74,.92,.048,frost,12)
  local action=button(page,'',UDim2.fromScale(.86,.128),UDim2.fromScale(.07,.835),function()
   if isActive then mode='Tree';rebuild()
   elseif state.summoned then panel.Visible=false;notify('Dismiss your companion before switching.')
@@ -320,13 +321,18 @@ end
 
 -- Only animate the inspected rig. Keep paws planted and pivot around joints.
 local function animateJournal(dt)
- if not preview or not panel.Visible or mode~='Inventory' then return end
+ if not preview or not panel.Visible then return end
  local p=preview
  p.elapsed+=dt
  if p.elapsed<1/30 then return end
  p.age+=p.elapsed
  p.elapsed=0
  local r=p.rig
+ if p.cam then
+  local angle=p.age*.46+.65
+  local center=Vector3.yAxis*2.3*r.scale
+  p.cam.CFrame=CFrame.lookAt(center+Vector3.new(math.sin(angle),.26,-math.cos(angle))*13*r.scale,center)
+ end
  local t=p.age*p.speed
  local breath=CFrame.new(0,.048*math.sin(t)*r.scale,0)
  local neck=CFrame.new(Vector3.new(0,2.6,-1.36)*r.scale)
@@ -493,7 +499,56 @@ local function constellation(g)
  end
  render()
 end
+local region,index,confirm=2,1,nil
+local Atlas=require(shared.Atlas)
+local function guide()
+ local B=C.Bestiary
+ local owned,total={},0
+ for _,v in ipairs(state and state.creatures or {}) do
+  if not owned[v.species] then total+=1;owned[v.species]=true end
+ end
+ local function flip(dir)
+  region=2+(region-2+dir)%6;index=(region-2)*10+1;confirm=nil;rebuild()
+ end
+ button(content,'‹',UDim2.fromScale(.066,.1),UDim2.fromScale(.01,.01),function() flip(-1) end)
+ button(content,'›',UDim2.fromScale(.066,.1),UDim2.fromScale(.47,.01),function() flip(1) end)
+ field(content,Atlas.zones[region].name,.08,.01,.38,.1,gold,21)
+ field(content,string.format('%02d / 60   BONDED',total),.57,.01,.42,.1,frost,16)
+ for i=1,10 do
+  local id=(region-2)*10+i
+  local def=B.list[id]
+  local x,y=.01+(i-1)%2*.267,.15+math.floor((i-1)/2)*.133
+  local tile=button(content,'',UDim2.fromScale(.253,.116),UDim2.fromScale(x,y),function() index=id;rebuild() end,index==id and ink:Lerp(def.coat,.47) or ink)
+  edge(tile,index==id and gold or def.coat)
+  field(tile,string.format('%02d   %s',id,def.name),.02,.04,.96,.54,owned[def.name] and gold or Color3.new(1,1,1),16)
+  field(tile,owned[def.name] and 'BONDED' or B.disposition(def),.05,.59,.9,.31,frost,12)
+ end
+ local def=B.list[index]
+ local vp=Instance.new('ViewportFrame',content)
+ vp.Size=UDim2.fromScale(.43,.435);vp.Position=UDim2.fromScale(.56,.11)
+ vp.BackgroundTransparency=1;vp.Ambient=frost;vp.LightColor=Color3.new(1,1,1)
+ local rig=Rig.new(def.name,gold,index*211)
+ rig.model.Parent=vp;Rig.pose(rig,Vector3.zero,0,false,false,0)
+ local cam=Instance.new('Camera',vp);vp.CurrentCamera=cam;cam.FieldOfView=32
+ preview={rig=rig,age=0,elapsed=0,speed=2,cam=cam}
+ field(content,def.name,.55,.555,.45,.076,gold,23)
+ field(content,def.hp..' HP    •    '..def.speed..' speed    •    '..def.damage..' attack',.55,.64,.45,.06,frost,15)
+ field(content,({'Peaceful unless provoked.','Shies away when approached.','Defends its territory within 10 studs.','Pursues nearby companions and rangers.'})[def.temper+1],.55,.7,.45,.09,frost,15)
+ local g=active()
+ if g and not g.path and g.level>=15 and not state.summoned then
+  field(content,confirm and 'Choose '..confirm..' again to confirm. This is permanent.' or 'Evolve '..g.species..' permanently. Bonuses increase at 35 and 60.',.02,.83,.47,.14,gold,16)
+  for j,path in ipairs({'Dawn','Dusk'}) do
+   button(content,path..(j==1 and '   +25 HP' or '   +4 attack'),UDim2.fromScale(.22,.109),UDim2.fromScale(.51+(j-1)*.24,.85),function()
+    if confirm==path then send('Evolve',path);confirm=nil else confirm=path;rebuild() end
+   end,confirm==path and Color3.fromRGB(40,132,119) or nil)
+  end
+ else
+  field(content,'Levels 1–3 never attack first.   •   Q to talk to rangers.',.02,.82,.96,.07,gold,16)
+  field(content,g and g.path and B.title(g)..'   /   Stage '..g.stage..' of 3' or 'Dismiss your active companion at level 15 to choose Dawn or Dusk here.',.02,.9,.96,.06,frost,14)
+ end
+end
 rebuild=function()
+ guideTab.BackgroundColor3=mode=='Guide' and Color3.fromRGB(36,108,106) or ink
  journalTab.BackgroundColor3=mode=='Inventory' and Color3.fromRGB(36,108,106) or ink
  treeTab.BackgroundColor3=mode=='Tree' and Color3.fromRGB(36,108,106) or ink
  preview=nil
@@ -501,6 +556,8 @@ rebuild=function()
 
  content:ClearAllChildren()
  local g=active()
+ if mode=='Guide' then guide();return end
+ confirm=nil
  local previewOnly=not g
  if not g and mode=='Inventory' then
   field(content,'Your first companion',.1,.32,.8,.14,gold,27)
@@ -549,7 +606,7 @@ rebuild=function()
 
  end
 end
-local function toggle(m) if gui:GetAttribute('MapOpen') or bond then return end;panel.Visible=not panel.Visible or mode~=m;mode=m; if panel.Visible then rebuild() end end
+local function toggle(m) if gui:GetAttribute('Talking') or gui:GetAttribute('MapOpen') or bond then return end;panel.Visible=not panel.Visible or mode~=m;mode=m; if panel.Visible then rebuild() end end
 local journalButton=button(gui,'I Journal',UDim2.fromOffset(95,36),UDim2.new(1,-210,0,15),function() toggle('Inventory') end);local powersButton=button(gui,'K Powers',UDim2.fromOffset(95,36),UDim2.new(1,-105,0,15),function() toggle('Tree') end)
 local scale=Instance.new('UIScale',hud)
 local function layout()
@@ -716,9 +773,33 @@ local function warnPlayer(data)
  game:GetService('Debris'):AddItem(disc,duration)
 end
 
-local signature=''
+local conversation=frame(gui,UDim2.fromScale(.82,.32),UDim2.fromScale(.5,.79),ink)
+conversation.Name='RangerPanel';conversation.AnchorPoint=Vector2.new(.5,.5)
+Instance.new('UISizeConstraint',conversation).MaxSize=Vector2.new(620,215)
+conversation.Visible=false;edge(conversation,gold)
+local function closeTalk()
+ conversation.Visible=false;gui:SetAttribute('Talking',false);bar.Visible=not bond
+end
+local function ranger(kind,data)
+ if kind=='PracticeEnd' then closeTalk();notify(data);return end
+ panel.Visible=false;conversation.Visible=true;gui:SetAttribute('Talking',true);bar.Visible=false
+ for _,v in ipairs(conversation:GetChildren()) do if v:IsA('GuiObject') then v:Destroy() end end
+ local duel=kind=='Practice'
+ field(conversation,duel and ('ROUND '..data.round..'    /    '..data.mine..'   '..data.hp..' HP      vs      '..data.pet..'   '..data.rival..' HP') or data.name..'    /    FIELD RANGER',.035,.04,.93,.18,gold,18)
+ field(conversation,data.text,.04,.23,.92,.16,frost,16)
+ field(conversation,duel and (data.name..' prepares '..data.move..'   •   Strike beats Feint, Feint beats Guard, Guard beats Strike') or (data.pet and 'Traveling with '..data.pet or 'Searching for a partner'),.04,.41,.92,.21,Color3.new(1,1,1),15)
+ local actions=duel and {'Strike','Guard','Feint','Leave'} or data.pet and {'Duel','Hint','Release','Leave'} or {'Hint','Leave'}
+ for i,a in ipairs(actions) do
+  button(conversation,a=='Release' and 'Set free' or a,UDim2.fromScale(.94/#actions-.012,.235),UDim2.fromScale(.036+(i-1)*.94/#actions,.675),function()
+   send('Ranger',{action=a,id=data.id,round=data.round})
+   if a=='Leave' and not duel then closeTalk() end
+  end,i==1 and Color3.fromRGB(30,115,104) or nil)
+ end
+end
+local signature=
 remote.OnClientEvent:Connect(function(kind,s)
- if kind=='Bond' then showBond(s);return
+ if kind=='Ranger' or kind=='Practice' or kind=='PracticeEnd' then ranger(kind,s);return end
+ if kind=='Bond' then closeTalk();showBond(s);return
  elseif kind=='Step' then
   if bond and s.token==bond.token then bond.step=s.step;bond.waiting=nil end
   return
@@ -727,14 +808,14 @@ remote.OnClientEvent:Connect(function(kind,s)
  elseif kind=='Warning' then warnPlayer(s);return
  elseif kind=='SkillCue' then notify(s.species..'   /   '..s.text);return
  elseif kind~='State' then return end
- if state and state.active~=s.active then inspected=nil end;state=s;local g=active();updateHud(s,g);if s.message then notify(s.message) end;local sig=g and (tostring(s.active)..':'..#s.creatures..':'..g.points..':'..g.level..':'..g.xp..':'..tostring(s.summoned)..':'..tostring((s.lockUntil or 0)>workspace:GetServerTimeNow())..':'..table.concat(slots(),',')) or 'empty';if sig~=signature then signature=sig;if panel.Visible then rebuild() end elseif preview and g and (not inspected or inspected==s.active) and preview.mastery~=(g.mastery or 0) then preview.mastery=g.mastery or 0;preview.info.Text=string.format('%d skill points     •     %d mastery',g.points,preview.mastery) end end)
-local mouse=P:GetMouse();mouse.Button1Down:Connect(function() if bond or panel.Visible or gui:GetAttribute("MapOpen") then return end;local m=mouse.Target and mouse.Target:FindFirstAncestorOfClass('Model');if m and m:GetAttribute('WildIndex') then selected=m:GetAttribute('WildIndex');notify('Target: '..m.Name) end end)
-Input.InputBegan:Connect(function(i,processed) if processed or gui:GetAttribute("MapOpen") then return end;local k=i.KeyCode.Name;if bond then
+ if state and state.active~=s.active then inspected=nil end;state=s;local g=active();updateHud(s,g);if s.message then notify(s.message) end;local sig=g and (tostring(s.active)..':'..#s.creatures..':'..g.points..':'..g.level..':'..g.xp..':'..tostring(g.path)..':'..tostring(s.summoned)..':'..tostring((s.lockUntil or 0)>workspace:GetServerTimeNow())..':'..table.concat(slots(),',')) or 'empty';if sig~=signature then signature=sig;if panel.Visible then rebuild() end elseif preview and preview.info and g and (not inspected or inspected==s.active) and preview.mastery~=(g.mastery or 0) then preview.mastery=g.mastery or 0;preview.info.Text=string.format('%d skill points     •     %d mastery',g.points,preview.mastery) end end)
+local mouse=P:GetMouse();mouse.Button1Down:Connect(function() if conversation.Visible or bond or panel.Visible or gui:GetAttribute("MapOpen") then return end;local m=mouse.Target and mouse.Target:FindFirstAncestorOfClass('Model');if m and m:GetAttribute('WildIndex') then selected=m:GetAttribute('WildIndex');notify('Target: '..m.Name) end end)
+Input.InputBegan:Connect(function(i,processed) if processed or conversation.Visible or gui:GetAttribute("MapOpen") then return end;local k=i.KeyCode.Name;if bond then
   if k=='B' then send('CancelBond') end
   local i=({One=1,Two=2,Three=3})[k]
   if i then answer(i) end
   return
- end;if k=='I' then toggle('Inventory');return elseif k=='K' then toggle('Tree');return end;local map={T=1,E=2,F=3,G=4,X=5,B=6};if map[k] then local a=commands[map[k]];send(a[2],a[2]=='Attack' and selected or nil) end;local index=({One=1,Two=2,Three=3,Four=4})[k];if index and slots()[index] then send('Power',slots()[index]) end end)
+ end;if k=='J' then toggle('Guide');return elseif k=='I' then toggle('Inventory');return elseif k=='K' then toggle('Tree');return end;local map={T=1,E=2,F=3,G=4,X=5,B=6};if map[k] then local a=commands[map[k]];send(a[2],a[2]=='Attack' and selected or nil) end;local index=({One=1,Two=2,Three=3,Four=4})[k];if index and slots()[index] then send('Power',slots()[index]) end end)
 Run.RenderStepped:Connect(function(dt) animateJournal(dt or 0);local now=workspace:GetServerTimeNow();trail(now);if bond then trial(now) end
  if threat then
   local left=threat.at-now

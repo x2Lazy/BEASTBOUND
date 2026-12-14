@@ -1,7 +1,8 @@
 local C={}
 C.Elements={"Fire","Ice","Lightning","Nature"}
 C.Colors={Fire=Color3.fromRGB(255,110,45),Ice=Color3.fromRGB(100,210,255),Lightning=Color3.fromRGB(255,220,70),Nature=Color3.fromRGB(100,235,130)}
-C.Species={Wolf={hp=110,speed=17,damage=12},Bear={hp=165,speed=12,damage=16},Fox={hp=85,speed=21,damage=10}}
+C.Bestiary=require(script.Parent:WaitForChild("Bestiary"))
+C.Species=C.Bestiary.byName
 C.Traits={"Guardian","Swiftborn","Precision","Regenerator"}
 C.Powers={Bolt={cost=15,cd=4,range=35,damage=24},Burst={cost=25,cd=8,range=12,damage=34},Mend={cost=30,cd=12,range=0,damage=0},Rush={cost=20,cd=6,range=24,damage=20}}
 C.Nodes={}

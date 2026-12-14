@@ -156,7 +156,7 @@ local function show(id)
  end
 end
 local function toggle(open)
- if hud:GetAttribute("Bonding") then return end
+ if hud:GetAttribute("Talking") or hud:GetAttribute("Bonding") then return end
  overlay.Visible=open
  hud:SetAttribute("MapOpen",open)
  hud.Enabled=not open
@@ -209,7 +209,7 @@ remote.OnClientEvent:Connect(function(kind,data)
  if kind=="Atlas" then ways=data.ways;relics=data.relics;show(selected)
  elseif kind=="ShowMap" then selected=data;toggle(true)
  elseif kind=="Trip" then if data==true then mark(nil);toggle(false) else status.Text=data end
- elseif kind=="Bond" then overlay.Visible=false;hud.Enabled=true;hud:SetAttribute("MapOpen",false) end
+ elseif kind=="Bond" or kind=="Ranger" or kind=="Practice" then overlay.Visible=false;hud.Enabled=true;hud:SetAttribute("MapOpen",false) end
 end)
 local elapsed=0
 game:GetService("RunService").RenderStepped:Connect(function(dt)
