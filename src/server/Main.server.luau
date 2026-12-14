@@ -7,12 +7,13 @@ local Debris=game:GetService("Debris")
 local C=require(RS:WaitForChild("BeastboundShared"):WaitForChild("Config"))
 local Rig=require(script.Parent.Rig)
 local remote=Instance.new("RemoteEvent");remote.Name="BeastboundCommand";remote.Parent=RS
+local Atlas=require(RS.BeastboundShared.Atlas)
 local world=Instance.new("Folder");world.Name="BeastboundRuntime";world.Parent=workspace
 local rng=Random.new();local states={};local wild={};local spawn=workspace:FindFirstChildWhichIsA("SpawnLocation",true);local origin=spawn and spawn.Position or Vector3.zero
 local scenery=Instance.new("Folder");scenery.Name="BeastboundScenery";scenery.Parent=workspace;require(script.Parent.World).build(origin,scenery)
 local function ground(pos)
  local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Exclude;local ignore={world};for _,p in ipairs(Players:GetPlayers()) do if p.Character then table.insert(ignore,p.Character) end end;params.FilterDescendantsInstances=ignore
- local hit=workspace:Raycast(pos+Vector3.new(0,40,0),Vector3.new(0,-120,0),params);return Vector3.new(pos.X,hit and hit.Position.Y or origin.Y,pos.Z)
+ local hit=workspace:Raycast(pos+Vector3.new(0,5,0),Vector3.new(0,-120,0),params);return Vector3.new(pos.X,hit and hit.Position.Y or origin.Y,pos.Z)
 end
 local function gene(species)
  local a=rng:NextInteger(1,4);local b=(a+rng:NextInteger(1,3)-1)%4+1
@@ -50,6 +51,7 @@ local function setup(p)
  if ok and not data then p:Kick("Your creatures are active in another server. Try again shortly.");return end
  if not ok and not Run:IsStudio() then p:Kick("Saving unavailable. Please try again.");return end
  s.loaded=ok;if ok then s.data=data.payload end;s.ready=true
+ remote:FireClient(p,"Atlas",{ways=s.data.ways or {},relics=s.data.relics or {}})
  p.CharacterRemoving:Connect(function() clear(s) end);sync(p,s,ok and "Welcome to Beastbound" or "Studio test: saving unavailable")
 end
 Players.PlayerAdded:Connect(setup);for _,p in ipairs(Players:GetPlayers()) do task.spawn(setup,p) end
@@ -92,14 +94,24 @@ local function label(r)
  refreshPlate(r)
 end
 local function spawnWild(i)
- local species=({"Wolf","Fox","Bear"})[(i-1)%3+1];local angle=i<=8 and i*math.pi/4+.18 or i*2.399;local radius=i<=8 and 68 or 150+((i*37)%490);local pos=origin+Vector3.new(math.cos(angle)*radius,0,math.sin(angle)*radius);local g=gene(species);g.level=i<=8 and 1 or math.floor(i/3);for attempt=1,20 do
-  if ground(pos).Y<=origin.Y+1.6 then break end
-  angle+=.24
-  pos=origin+Vector3.new(math.cos(angle)*radius,0,math.sin(angle)*radius)
+ local zone=i<=8 and 1 or 2+math.floor((i-9)/7)
+ local info=Atlas.zones[zone]
+ local fauna={"Wolf Fox Bear","Wolf Fox Wolf","Fox Wolf Fox","Bear Wolf Bear","Wolf Bear Fox","Bear Fox Wolf","Wolf Bear Fox"}
+ local species=fauna[zone]:split(" ")[(i-1)%3+1]
+ local g=gene(species)
+ g.level=({1,2,10,15,20,30,15})[zone]+(zone==1 and 0 or (i-9)%7)
+ local pos
+ for attempt=1,22 do
+  local angle=(zone==1 and i*math.pi/4+.18 or i*2.399)+(attempt-1)*.41
+  local radius=zone==1 and 68 or (zone==7 and 34 or 58+i%4*13)
+  local x,z=info.x+math.cos(angle)*radius,info.z+math.sin(angle)*radius
+  local h,water=Atlas.sample(x,z)
+  pos=Vector3.new(x,h,z)
+  if water>9 and math.abs(ground(pos).Y-h)<2 and (zone==1 or Atlas.region(x,z)==zone) then break end
  end
  local r=make(g,pos);r.home=r.position;r.index=i;r.model:SetAttribute("WildIndex",i);r.boss=i==8;if r.boss then r.hp*=4 end;r.max=r.hp;wild[i]=r;label(r)
 end
-for i=1,32 do spawnWild(i) end
+for i=1,50 do spawnWild(i) end
 local function fx(pos,color,size)
  local element="Fire";for k,v in pairs(C.Colors) do if v==color then element=k end end
  remote:FireAllClients("Effect",{position=pos,color=color,size=size,element=element})
@@ -257,6 +269,71 @@ local function respond(p,s,arg,now)
   sync(p,s,"Bonded with "..t.g.species.."  •  Open the journal with I")
  end
 end
+local function unlocked(s,id)
+ return id==1 or (s.data.ways and s.data.ways[tostring(id)]==true)
+end
+local function atlasState(p,s)
+ remote:FireClient(p,"Atlas",{ways=s.data.ways or {},relics=s.data.relics or {}})
+end
+local function discover(p,s,pos)
+ for id,v in ipairs(Atlas.zones) do
+  if not unlocked(s,id) and (pos-Vector3.new(v.x,1,v.z)).Magnitude<=18 then
+   s.data.ways=s.data.ways or {}
+   s.data.ways[tostring(id)]=true
+   atlasState(p,s)
+   sync(p,s,"Waystone discovered  •  "..v.name)
+  end
+ end
+end
+local function travel(p,s,id,now)
+ if type(id)~="number" or id%1~=0 or not Atlas.zones[id] or not unlocked(s,id) then return end
+ local engaged=false
+ if s.r then
+  for _,w in pairs(wild) do if w.enemy==s.r then engaged=true;break end end
+ end
+ if s.bond or engaged or s.target or (s.r and now<(s.r.combatUntil or 0)) or now<(s.lockUntil or 0) or now<(s.trip or 0) then
+  remote:FireClient(p,"Trip","Travel unavailable during combat or recovery")
+  return
+ end
+ s.trip=now+4
+ local v=Atlas.zones[id]
+ local pos=Vector3.new(v.x,5,v.z)
+ p.Character:PivotTo(CFrame.new(pos))
+ if s.r then
+  local r=s.r
+  r.followGoal=nil;r.waypoints=nil;r.velocity=Vector3.zero
+  Rig.pose(r,ground(pos+Vector3.new(3,0,3)),0,false,false,0)
+ end
+ remote:FireClient(p,"Trip",true)
+ sync(p,s,v.name)
+end
+for i,v in ipairs(Atlas.zones) do
+ local stone=scenery["Waystone_"..i]
+ stone.Waypoint.Triggered:Connect(function(p)
+  local s=states[p]
+  local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+  if not s or not s.ready or s.bond or not root or (root.Position-stone.Position).Magnitude>14 then return end
+  discover(p,s,root.Position)
+  atlasState(p,s)
+  remote:FireClient(p,"ShowMap",i)
+ end)
+end
+for i in ipairs(Atlas.caves) do
+ local chest=scenery["Cache_"..i]
+ chest.ProximityPrompt.Triggered:Connect(function(p)
+  local s=states[p]
+  local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+  if not s or not s.ready or not root or (root.Position-chest.Position).Magnitude>12 or s.bond then return end
+  local g=s.data.creatures[s.data.active]
+  if not g then sync(p,s,"Bond with a beast before claiming a relic") return end
+  s.data.relics=s.data.relics or {}
+  if s.data.relics[tostring(i)] then sync(p,s,"You already recovered this relic") return end
+  s.data.relics[tostring(i)]=true
+  g.points+=1
+  atlasState(p,s)
+  sync(p,s,"Relic recovered  •  +1 skill point for "..g.species)
+ end)
+end
 remote.OnServerEvent:Connect(function(p,cmd,arg)
  local s=states[p];local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart");local hum=p.Character and p.Character:FindFirstChildOfClass("Humanoid");if not s or not s.ready or not root or not hum or hum.Health<=0 or type(cmd)~="string" then return end
  local now=workspace:GetServerTimeNow()
@@ -266,7 +343,8 @@ remote.OnServerEvent:Connect(function(p,cmd,arg)
   if cmd=="Respond" then respond(p,s,arg,now) end
   return
  end
- if cmd=="Sync" then sync(p,s);return
+ if cmd=="Sync" then atlasState(p,s);sync(p,s);return
+ elseif cmd=="Travel" then travel(p,s,arg,now);return
  elseif cmd=="Summon" then if not g then sync(p,s,"Tame a wild creature first!");return end;if now<(s.lockUntil or 0) or (r and now<(r.combatUntil or 0)) then sync(p,s,"Combat lockout active");return end;if r then clear(s) else s.r=make(g,root.Position+Vector3.new(4,0,0));s.r.owner=p;local old=s.runtime and s.runtime[g.seed];if old then s.r.hp=old.hp>0 and math.min(old.hp,maxhp(g)) or maxhp(g)*.35;s.r.energy=old.energy;s.r.cd=old.cd end;fx(s.r.position+Vector3.new(0,2,0),C.Colors[g.element],5) end
  elseif cmd=="Select" and type(arg)=="number" and arg%1==0 and s.data.creatures[arg] and not r and now>=(s.lockUntil or 0) then s.data.active=arg
  elseif cmd=="Skill" and type(arg)=="string" and C.Nodes[arg] and g and not r then local n=C.Nodes[arg];if g.points>0 and not g.nodes[arg] and (not n.requires or g.nodes[n.requires]) then g.nodes[arg]=true;g.points-=1 end
@@ -454,7 +532,7 @@ local function wildStep(w,dt,now)
 end
 local elapsed=0;local ticktime=0
 Run.Heartbeat:Connect(function(dt) elapsed+=dt;ticktime+=dt;if elapsed<.033 then return end;dt=math.min(elapsed,.2);elapsed=0;local now=workspace:GetServerTimeNow()
- for p,s in pairs(states) do local r=s.r;local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart");checkBond(p,s,now);if r and root then r.energy=math.min(100,r.energy+8*dt);if r.g.trait=="Regenerator" then r.hp=math.min(maxhp(r.g),r.hp+dt) end;local t=s.target;if s.mode=="Defend" and (not t or t.hp<=0) then for _,w in pairs(wild) do if w.enemy==r then s.target=w;break end end;t=s.target end
+ for p,s in pairs(states) do local r=s.r;local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart");checkBond(p,s,now);if ticktime>=.5 and root and s.ready then discover(p,s,root.Position) end;if r and root then r.energy=math.min(100,r.energy+8*dt);if r.g.trait=="Regenerator" then r.hp=math.min(maxhp(r.g),r.hp+dt) end;local t=s.target;if s.mode=="Defend" and (not t or t.hp<=0) then for _,w in pairs(wild) do if w.enemy==r then s.target=w;break end end;t=s.target end
  if t and t.hp>0 and not t.bondOwner and (t.position-root.Position).Magnitude<80 then
   companion(p,s,r,t,dt,now)
  else
@@ -471,3 +549,34 @@ Run.Heartbeat:Connect(function(dt) elapsed+=dt;ticktime+=dt;if elapsed<.033 then
  if ticktime>=.5 then for p,s in pairs(states) do if s.ready and not s.r then sync(p,s) end end;ticktime=0 end
 end)
 task.spawn(function() while task.wait(90) do for p,s in pairs(states) do task.spawn(save,p,s) end end end)
+
+-- The shared clock drives cloud cover, light and the client's local rain.
+local lighting=game:GetService("Lighting")
+local clouds=Instance.new("Clouds",workspace.Terrain)
+local season=Random.new()
+local function weather(name)
+ local storm=name=="Rain"
+ workspace:SetAttribute("Weather",name)
+ local function transition(obj,values)
+  game:GetService("TweenService"):Create(obj,TweenInfo.new(7),values):Play()
+ end
+ transition(clouds,{Cover=storm and .89 or name=="Mist" and .61 or .32,Density=storm and .85 or .34})
+ transition(lighting:FindFirstChildOfClass("Atmosphere"),{Density=storm and .36 or name=="Mist" and .46 or .22,Haze=storm and 2.6 or 1.15})
+ workspace.GlobalWind=Vector3.new(storm and 30 or 8,0,storm and 12 or 4)
+end
+task.spawn(function()
+ local name="Clear"
+ while true do
+  weather(name)
+  task.wait(season:NextInteger(80,145))
+  name=name=="Clear" and (season:NextNumber()<.62 and "Rain" or "Mist") or "Clear"
+ end
+end)
+local epoch=workspace:GetServerTimeNow()
+task.spawn(function()
+ while task.wait(.5) do
+  local hour=(15+(workspace:GetServerTimeNow()-epoch)/60)%24
+  lighting.ClockTime=hour
+  lighting.Brightness=.95+math.max(0,math.sin((hour-6)*math.pi/12))*1.4
+ end
+end)

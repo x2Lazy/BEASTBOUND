@@ -1,20 +1,45 @@
 local W={}
 function W.build(origin,parent)
+ require(script.Parent.Landscape).build(parent)
  origin+=Vector3.new(0,.65,0)
  local rng=Random.new(9123)
  local function p(name,size,pos,color,material,shape) local a=Instance.new(shape or "Part");a.Name=name;a.Size=size;a.Position=origin+pos;a.Anchored=true;a.Color=color;a.Material=material or Enum.Material.Grass;a.Parent=parent;return a end
  local grass=Color3.fromRGB(91,145,65);local stone=Color3.fromRGB(113,122,125);local wood=Color3.fromRGB(91,64,43)
- p("Verdant Kingdom",Vector3.new(1600,8,1600),Vector3.new(0,-5,0),grass)
  for _,z in ipairs({-780,780}) do p("Border ridge",Vector3.new(1600,38,40),Vector3.new(0,18,z),stone,Enum.Material.Slate) end
  for _,x in ipairs({-780,780}) do p("Border ridge",Vector3.new(40,38,1600),Vector3.new(x,18,0),stone,Enum.Material.Slate) end
- for _,axis in ipairs({true,false}) do p("Kingdom road",axis and Vector3.new(1450,.2,18) or Vector3.new(18,.2,1450),Vector3.new(0,-.9,0),Color3.fromRGB(166,143,100),Enum.Material.Ground) end
+ for _,axis in ipairs({true,false}) do p("Kingdom road",axis and Vector3.new(310,.2,18) or Vector3.new(18,.2,310),Vector3.new(0,-.9,0),Color3.fromRGB(166,143,100),Enum.Material.Ground) end
  for _,x in ipairs({-32,32}) do for _,z in ipairs({-32,32}) do
- p("Village house",Vector3.new(18,12,16),Vector3.new(x,5,z),Color3.fromRGB(208,185,142),Enum.Material.WoodPlanks)
+ local function room(tag,w,h,d,dx,dy,dz,color,material)
+  return p(tag,Vector3.new(w,h,d),Vector3.new(x+dx,dy,z+dz),color,material or Enum.Material.WoodPlanks)
+ end
+ local plaster=Color3.fromRGB(218,185,134)
+ room("Floor",18,.5,16,0,-.7,0,wood)
+ room("Back wall",18,12,.65,0,5,7.75,plaster)
+ room("Door frame",6,3,.7,0,9.5,-7.75,wood)
+ for _,side in {-1,1} do
+  room("Front",6,12,.6,side*6,5,-7.75,plaster)
+  room("Wall",.6,12,16,side*8.7,5,0,plaster)
+  room("Jamb",.42,9,.9,side*3,3.5,-7.75,wood)
+ end
+ room("Woven runner",5,.1,11,0,-.4,-1,Color3.fromRGB(38,106,109),Enum.Material.Fabric)
+ room("Table",4,.35,6,5,2.6,1,wood)
+ for _,a in {-1,1} do for _,b in {-1,1} do room("Table leg",.4,3,.4,5+1.6*a,1,1+2.5*b,wood) end end
+ room("Bench",1.1,1.5,5,2.4,.35,1,wood)
+ room("Bookcase",2,7,7,-7,3,2,wood)
+ for j=1,3 do
+  room("Shelf",2.6,.28,7.2,-6.7,2*j-2,2,wood)
+  for n=1,8 do
+   room("Volume",.75,1+n%3*.23,.54,-5.9,2*j-1.2,2+n*.74-3.5,Color3.fromHSV((n*.12+j*.3)%1,.57,.64))
+  end
+ end
+ room("Bunk",6,1.4,3,0,.28,5.6,wood)
+ room("Quilt",5.5,.46,2.75,0,1.15,5.6,Color3.fromHSV((x+z+65)/150,.63,.64),Enum.Material.Fabric)
+ room("Pillow",1.5,.56,2.55,-2,1.53,5.6,Color3.fromRGB(245,225,196),Enum.Material.Fabric)
+ local candle=room("Hearth light",.6,1.5,.6,5,3.55,-.6,Color3.fromRGB(255,202,120),Enum.Material.Neon)
+ local light=Instance.new("PointLight",candle);light.Color=candle.Color;light.Range=19;light.Brightness=1.7
+
  for _,side in ipairs({-1,1}) do local roof=p("Roof",Vector3.new(12,1.2,19),Vector3.new(x+side*5,13,z),Color3.fromRGB(111,52,39),Enum.Material.WoodPlanks);roof.CFrame*=CFrame.Angles(0,0,-side*.45) end
- p("Door",Vector3.new(4,7,.3),Vector3.new(x,2.5,z-8.1),wood,Enum.Material.Wood)
  end end
- for i=1,220 do local x,z=rng:NextNumber(-720,720),rng:NextNumber(-720,720);if math.abs(x)>24 and math.abs(z)>24 and Vector2.new(x,z).Magnitude>95 then local h=rng:NextNumber(12,24);p("Tree trunk",Vector3.new(2.5,h,2.5),Vector3.new(x,h/2-1,z),wood,Enum.Material.Wood);for j=1,3 do local crown=p("Pine canopy",Vector3.new(13-j*2,8,13-j*2),Vector3.new(x,h-6+j*4,z),Color3.fromRGB(30+j*13,80+j*13,45+j*8),Enum.Material.Grass);local mesh=Instance.new("SpecialMesh");mesh.MeshType=Enum.MeshType.Sphere;mesh.Parent=crown;crown.CanCollide=false;crown.CanQuery=false end end end
- for i=1,24 do local x=350+(i%6)*38;local z=-450+math.floor(i/6)*40;local h=rng:NextInteger(12,40);p("Stonepeak",Vector3.new(35,h,35),Vector3.new(x,h/2-1,z),stone,Enum.Material.Slate) end
  for i=1,12 do local a=i*math.pi/6;p("Ancient arena pillar",Vector3.new(6,18,6),Vector3.new(400+math.cos(a)*55,8,400+math.sin(a)*55),stone,Enum.Material.Cobblestone) end
  p("Arena floor",Vector3.new(100,.3,100),Vector3.new(400,-.8,400),Color3.fromRGB(155,145,119),Enum.Material.Cobblestone)
  local portal=p("Frostfall portal",Vector3.new(12,17,2),Vector3.new(0,8,650),Color3.fromRGB(110,180,255),Enum.Material.Neon);portal.CanCollide=false;portal.CanQuery=false;local prompt=Instance.new("ProximityPrompt");prompt.ActionText="World locked";prompt.ObjectText="Frostfall · future world";prompt.Parent=portal
@@ -124,16 +149,16 @@ function W.build(origin,parent)
  end
  for i=1,12 do
   local a=i*math.pi/6
-  local x,z=-225+math.sin(a)*34,-180+math.cos(a)*34
+  local x,z=-325+math.sin(a)*22,-324+math.cos(a)*22
   tree(x,z,26,false)
-  local bloom=detail("Spirit crystal",V(2,8,2),V(x*.97,2,z*.97),C(102,222,198),M.Neon)
+  local bloom=detail("Spirit crystal",V(2,8,2),V(x+3,2,z+2),C(102,222,198),M.Neon)
   bloom.CFrame*=CFrame.Angles(.2,a,.24)
  end
  for i=1,8 do
-  local x=-260+i*14
+  local x=-300+i*4.5
   local h=rng:NextNumber(6,16)
-  p("Broken colonnade",V(4,h,4),V(x,h/2-1,240),stone,M.Cobblestone)
-  detail("Moss cap",V(5,1,5),V(x,h-.6,240),grass,M.Grass)
+  p("Broken colonnade",V(4,h,4),V(x,h/2-1,357),stone,M.Cobblestone)
+  detail("Moss cap",V(5,1,5),V(x,h-.6,357),grass,M.Grass)
  end
  local spawn=workspace:FindFirstChildWhichIsA("SpawnLocation",true)
  if spawn and spawn.Name=="SpawnLocation" then
@@ -187,15 +212,6 @@ function W.build(origin,parent)
     local fruit=detail("Harvest",V(.64,.64,.64),pos+V(k%2-.5,2.48,j*2.5+math.floor((k-1)/2)*.68-.68),({C(238,162,41),C(158,192,69),C(193,55,52)})[j+2],M.SmoothPlastic)
     fruit.Shape=Enum.PartType.Ball
    end
-  end
- end
- for i=1,92 do
-  local a=i*2.4
-  local x,z=math.cos(a)*rng:NextNumber(198,530),math.sin(a)*rng:NextNumber(190,620)
-  if math.abs(x)>30 and math.abs(z)>30 then
-   local b=detail("Granite",V(9,6,7),V(x,-1,z),C(99,116,108),M.Slate)
-   b.CFrame*=CFrame.Angles(.3,a,.44)
-   if i%2==0 then tree(x+5,z+3,19,false) end
   end
  end
  lighting.ClockTime=16

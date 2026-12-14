@@ -24,8 +24,47 @@ local function play(name,volume,pitch)
  clip.TimePosition=0
  clip:Play()
 end
-bank.Ambience.Looping=true
-play("Ambience",.105)
+local atlas=require(RS.BeastboundShared.Atlas)
+local function layer(name)
+ local a=Instance.new("AudioPlayer",script)
+ a.Name=name;a.Looping=true;a.Volume=0
+ local wire=Instance.new("Wire",a);wire.SourceInstance=a;wire.TargetInstance=output
+ return a
+end
+local rain=layer("Rain")
+rain.Asset="rbxassetid://9112857056"
+local tracks={{layer("MusicA"),layer("AirA")},{layer("MusicB"),layer("AirB")}}
+local function mix(a,to)
+ game:GetService("TweenService"):Create(a,TweenInfo.new(1.8),{Volume=to}):Play()
+end
+task.spawn(function()
+ local id,slot,wet=nil,1,false
+ while task.wait(.5) do
+  local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+  if not root then continue end
+  local region=atlas.region(root.Position.X,root.Position.Z)
+  if region~=id then
+   local zone=atlas.zones[region]
+   id=region
+   local old=tracks[slot]
+   for _,a in old do mix(a,0) end
+   slot=3-slot
+   for i,a in tracks[slot] do
+    a:Stop()
+    a.Asset="rbxassetid://"..(i==1 and zone.music or zone.amb)
+    a.Volume=0;a:Play();mix(a,i==1 and .115 or .084)
+   end
+   task.delay(2,function() if old~=tracks[slot] then for _,a in old do a:Stop() end end end)
+  end
+  local raining=workspace:GetAttribute("Weather")=="Rain"
+  if wet~=raining then
+   wet=raining
+   if wet then rain:Play() end
+   mix(rain,wet and .13 or 0)
+   task.delay(2,function() if not wet then rain:Stop() end end)
+  end
+ end
+end)
 RS:WaitForChild("BeastboundCommand").OnClientEvent:Connect(function(kind,data)
  if kind=="Effect" then
   local cam=workspace.CurrentCamera

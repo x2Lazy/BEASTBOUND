@@ -1,0 +1,238 @@
+local RS=game:GetService("ReplicatedStorage")
+local A=require(RS:WaitForChild("BeastboundShared"):WaitForChild("Atlas"))
+local remote=RS:WaitForChild("BeastboundCommand")
+local player=game.Players.LocalPlayer
+local hud=player:WaitForChild("PlayerGui"):WaitForChild("BeastboundHUD")
+local input=game:GetService("UserInputService")
+local screen=Instance.new("ScreenGui",hud.Parent)
+screen.Name="VerdantAtlas"
+screen.ResetOnSpawn=false
+screen.DisplayOrder=4
+local V,U,D=Vector2.new,UDim2.fromScale,UDim2.fromOffset
+local ink,cream,gold,sea=Color3.fromHex("0c1b2b"),Color3.fromHex("f5edd4"),Color3.fromHex("edc177"),Color3.fromHex("67ebcd")
+local function box(parent,name,pos,size,color,kind)
+ local f=Instance.new(kind or "Frame")
+ f.Name=name;f.BackgroundColor3=color;f.BorderSizePixel=0;f.Position=pos;f.Size=size;f.Parent=parent
+ if f:IsA("TextButton") then f.Text="" end
+ return f
+end
+local function rim(f,c,r)
+ local stroke=Instance.new("UIStroke",f);stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+ stroke.Color=c;stroke.Thickness=1.4
+ Instance.new("UICorner",f).CornerRadius=UDim.new(0,r or 7)
+end
+local function label(parent,name,pos,size,c,max)
+ local l=box(parent,name,pos,size,ink,"TextLabel")
+ l.BackgroundTransparency=1;l.Text=name;l.TextColor3=c;l.TextScaled=true;l.TextWrapped=true
+ l.Font=Enum.Font.GothamBold
+ Instance.new("UITextSizeConstraint",l).MaxTextSize=max
+ return l
+end
+local function action(parent,name,pos,size,c,callback)
+ local b=box(parent,name,pos,size,c,"TextButton")
+ rim(b,c:Lerp(cream,.22))
+ label(b,name,U(.05,.08),U(.9,.84),cream,15)
+ b.Activated:Connect(callback)
+ return b
+end
+local mini=box(screen,"Minimap",UDim2.new(1,-14,0,65),D(172,194),ink,"TextButton")
+mini.AnchorPoint=V(1,0);rim(mini,gold)
+local miniScale=Instance.new("UIScale",mini)
+local miniTitle=label(mini,"Oakheart",U(.02,.824),U(.96,.085),cream,13)
+local miniSub=label(mini,"M   /   WORLD MAP",U(.02,.917),U(.96,.06),gold,10)
+local overlay=box(screen,"Overlay",U(0,0),U(1,1),ink,"TextButton")
+overlay.BackgroundTransparency=.25;overlay.Visible=false
+local panel=box(overlay,"Map",U(.5,.5),U(.94,.91),ink)
+panel.AnchorPoint=V(.5,.5);panel.Active=true;rim(panel,gold,14)
+Instance.new("UIAspectRatioConstraint",panel).AspectRatio=1.54
+Instance.new("UISizeConstraint",panel).MaxSize=V(980,640)
+local map=box(panel,"Chart",U(.018,.028),U(.61,.94),ink,"TextButton")
+local radar=box(mini,"Local",D(6,6),D(160,150),ink)
+map.ClipsDescendants=true;radar.ClipsDescendants=true
+local function coords(x,z) return U(.5+x/1600,.5+z/1600) end
+local function xy(v) return V(.5+v.x/1600,.5+v.z/1600) end
+local function dot(parent,name,pos,n,c)
+ local o=box(parent,name,pos,D(n,n),c)
+ o.AnchorPoint=V(.5,.5);o.Rotation=45
+ return o
+end
+local function chart(host,multiple)
+ local f=box(host,"Landscape",U(0,0),U(multiple,multiple),Color3.fromHex("345951"),"ImageLabel")
+ f.ImageTransparency=0
+ return f
+end
+local main=chart(map,1)
+local localMap=chart(radar,5)
+-- A vector field guide works even when editable images are disabled.
+local function paint(host)
+ local layer=box(host,"Relief",U(0,0),U(1,1),Color3.fromHex("203c38"))
+ local function patch(x,z,w,h,c)
+  local shape=box(layer,"Land",coords(x,z),U(w/1600,h/1600),Color3.fromHex(c))
+  shape.AnchorPoint=V(.5,.5)
+  return shape
+ end
+ local function ellipse(x,z,w,h,c)
+  local o=patch(x,z,w,h,c)
+  Instance.new("UICorner",o).CornerRadius=UDim.new(1,0)
+ end
+ local function stroke(x,z,xx,zz,width,c)
+  local dx,dz=xx-x,zz-z
+  local l=patch((x+xx)*.5,(z+zz)*.5,math.sqrt(dx*dx+dz*dz)+width*.45,width,c)
+  l.Rotation=math.deg(math.atan2(dz,dx))
+ end
+ local land={"76613A","264F41","205758","485A6D","614E3E","735737","5C3939"}
+ local tint={"967742","386550","29726D","596E82","795F45","8B693C","77474A"}
+ patch(-310,-473,980,654,land[3]);patch(-310,17,980,326,land[2]);patch(-310,490,980,620,land[5])
+ patch(490,-467.5,620,665,land[4]);patch(490,42.5,620,355,land[6]);patch(490,510,620,580,land[7])
+ local rng=Random.new(411)
+ for j=1,78 do
+  local x,z=rng:NextNumber(-730,730),rng:NextNumber(-735,735)
+  local id=A.region(x,z)
+  ellipse(x,z,rng:NextNumber(75,195),rng:NextNumber(70,145),tint[id])
+ end
+ for i=1,7 do
+  patch(-800+200*i,0,1.8,1600,"EFE8B5").BackgroundTransparency=.89
+  patch(0,-800+200*i,1600,1.8,"EFE8B5").BackgroundTransparency=.89
+ end
+ for j=1,63 do
+  local x,z=rng:NextInteger(-730,730),rng:NextInteger(-730,730)
+  local id=A.region(x,z)
+  if id==4 then
+   local peak=label(layer,"▲",coords(x,z),U(.056,.054),Color3.fromHex("9EB4C3"),32)
+   peak.AnchorPoint=V(.5,.5);peak.TextTransparency=.25
+  elseif id==2 or id==3 then
+   for a=-1,1 do
+    local symbol=label(layer,"♠",coords(x+a*24,z+math.abs(a)*18),U(.027,.026),Color3.fromHex("91D1A7"),17)
+    symbol.AnchorPoint=V(.5,.5);symbol.TextTransparency=.33
+   end
+  end
+ end
+ ellipse(0,0,220,220,land[1])
+ ellipse(0,0,174,174,tint[1])
+ for _,road in {{-600,-770,-600,0},{0,-770,0,770},{-770,0,770,0},{0,-300,520,-300},{0,400,520,400}} do
+  stroke(road[1],road[2],road[3],road[4],6,"BDA77D")
+ end
+ for _,w in {43,32} do
+  local col=w==43 and "6BBEBB" or "21567C"
+  for z=-800,775,25 do stroke(A.river(z),z,A.river(z+25),z+25,w,col) end
+  for x=-800,-175,25 do stroke(x,A.brook(x),x+25,A.brook(x+25),w*.62,col) end
+  ellipse(-137,-375,134+w,134+w,col)
+  ellipse(254,209,114+w,114+w,col)
+ end
+ patch(-600,A.brook(-600),11,75,"E1B974")
+ for _,z in A.bridges do
+  patch(A.river(z),z,92,17,"543B2E")
+  patch(A.river(z),z,92,9,"E1B974")
+ end
+ for _,c in A.caves do
+  local mark=label(layer,"?",coords(c[1],c[2]),U(.039,.039),gold,16)
+  mark.AnchorPoint=V(.5,.5);mark.TextStrokeTransparency=.4
+ end
+end
+paint(main)
+paint(localMap)
+local markers={}
+local ways,relics={},{}
+local selected=1
+local waypoint
+local title=label(panel,"VERDANT KINGDOM",U(.65,.075),U(.33,.05),gold,15)
+local subtitle=label(panel,"",U(.65,.16),U(.33,.135),cream,26)
+local range=label(panel,"",U(.65,.31),U(.33,.05),sea,14)
+local hint=label(panel,"",U(.66,.4),U(.31,.13),cream,14)
+local status=label(panel,"",U(.65,.54),U(.33,.075),gold,13)
+local counter=label(panel,"",U(.65,.9),U(.33,.05),gold,12)
+local function show(id)
+ selected=id
+ local zone=A.zones[id]
+ subtitle.Text=zone.name
+ range.Text=id==1 and "SANCTUARY" or id==7 and "ARENA" or "LEVELS  "..zone.level
+ hint.Text=id==1 and "Return to the market and the village gates." or
+  (ways[tostring(id)] and "Waystone attuned. Travel when out of combat." or "Visit the beacon to unlock this route.")
+ status.Text=""
+ local n=0;for _ in pairs(relics) do n+=1 end
+ counter.Text=n.." / 3  RELICS     •     NORTH ↑"
+ for i,b in ipairs(markers) do
+  b.BackgroundColor3=i==id and gold or (i==1 or ways[tostring(i)]) and sea or ink
+ end
+end
+local function toggle(open)
+ if hud:GetAttribute("Bonding") then return end
+ overlay.Visible=open
+ hud:SetAttribute("MapOpen",open)
+ hud.Enabled=not open
+ if open then show(selected) end
+end
+for i,v in ipairs(A.zones) do
+ local pos=coords(v.x,v.z)
+ local b=box(main,v.name,pos,D(17,17),ink,"TextButton")
+ b.AnchorPoint=V(.5,.5);b.Rotation=45;rim(b,cream,3)
+ markers[i]=b
+ local name=label(main,v.short,pos+UDim2.new(0,0,0,10),U(.22,.048),cream,14)
+ name.AnchorPoint=V(.5,0);name.TextStrokeTransparency=.14
+ b.Activated:Connect(function() show(i) end)
+ dot(localMap,v.short,pos,8,gold)
+end
+local you=dot(main,"Player",U(.5,.5),10,Color3.new(1,1,1))
+local arrow=label(radar,"▲",U(.4,.4),U(.2,.2),cream,21)
+arrow.TextStrokeTransparency=.1
+local pin=dot(main,"Pin",U(.5,.5),10,Color3.fromHex("ff7656"))
+local pointer=dot(radar,"Destination",U(.5,.5),9,Color3.fromHex("ff7656"))
+local function mark(point)
+ waypoint=point
+ pin.Visible=point~=nil;pointer.Visible=point~=nil
+ if point then pin.Position=coords(point.X,point.Y) end
+end
+mark(nil)
+map.Activated:Connect(function(io)
+ if not io then return end
+ local uv=(V(io.Position.X,io.Position.Y)-map.AbsolutePosition)/map.AbsoluteSize
+ for i,v in ipairs(A.zones) do
+  if (xy(v)-uv).Magnitude<.052 then show(i);return end
+ end
+ mark((uv-V(.5,.5))*1600)
+ status.Text="Custom pin placed"
+end)
+action(panel,"Travel",U(.66,.64),U(.31,.09),Color3.fromHex("216a65"),function()
+ if selected~=1 and not ways[tostring(selected)] then status.Text="Discover this waystone first";return end
+ remote:FireServer("Travel",selected)
+end)
+action(panel,"Pin",U(.66,.755),U(.145,.084),Color3.fromHex("435473"),function()
+ local v=A.zones[selected];mark(V(v.x,v.z));status.Text="Route pinned"
+end)
+action(panel,"Clear",U(.825,.755),U(.145,.084),Color3.fromHex("435473"),function() mark(nil);status.Text="" end)
+action(panel,"×",U(.932,.012),U(.05,.058),ink,function() toggle(false) end)
+mini.Activated:Connect(function() toggle(true) end)
+input.InputBegan:Connect(function(io,used)
+ if not used and io.KeyCode==Enum.KeyCode.M then toggle(not overlay.Visible) end
+end)
+remote.OnClientEvent:Connect(function(kind,data)
+ if kind=="Atlas" then ways=data.ways;relics=data.relics;show(selected)
+ elseif kind=="ShowMap" then selected=data;toggle(true)
+ elseif kind=="Trip" then if data==true then mark(nil);toggle(false) else status.Text=data end
+ elseif kind=="Bond" then overlay.Visible=false;hud.Enabled=true;hud:SetAttribute("MapOpen",false) end
+end)
+local elapsed=0
+game:GetService("RunService").RenderStepped:Connect(function(dt)
+ elapsed+=dt;if elapsed<.08 then return end;elapsed=0
+ mini.Visible=not overlay.Visible and not hud:GetAttribute("InMenu") and not hud:GetAttribute("Bonding")
+ local cam=workspace.CurrentCamera
+ local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+ if not cam or not root then return end
+ local width=cam.ViewportSize.X
+ miniScale.Scale=math.clamp(math.min(width/1080,cam.ViewportSize.Y/650),.53,1)
+ mini.Position=UDim2.new(1,-12,0,width<565 and 159 or 62)
+ local pos=V(root.Position.X,root.Position.Z)
+ localMap.Position=U(-2-pos.X/320,-2-pos.Y/320)
+ you.Position=coords(pos.X,pos.Y)
+ arrow.Rotation=math.deg(math.atan2(cam.CFrame.LookVector.X,-cam.CFrame.LookVector.Z))
+ local v=A.zones[A.region(pos.X,pos.Y)]
+ miniTitle.Text=v.name
+ miniSub.Text="M  /  "..(workspace:GetAttribute("Weather") or "WORLD MAP")
+ if waypoint then
+  local delta=waypoint-pos
+  local offset=delta/math.max(320,math.max(math.abs(delta.X),math.abs(delta.Y))/.45)
+  pointer.Position=U(.5+offset.X,.5+offset.Y)
+  miniSub.Text="PIN    "..math.floor(delta.Magnitude).." STUDS"
+ end
+end)
+task.delay(1.4,function() remote:FireServer("Sync") end)

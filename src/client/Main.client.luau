@@ -223,9 +223,6 @@ local treeTab=button(panel,'POWER TREE',UDim2.new(.34,-10,0,36),UDim2.new(.34,6,
 button(panel,'Close',UDim2.new(.23,-8,0,36),UDim2.new(.77,0,0,7),function() panel.Visible=false end)
 local branches={'Offense','Defense','Mobility','Elemental','Utility','Evolution'}
 local colors={Color3.fromRGB(184,65,57),Color3.fromRGB(55,112,185),Color3.fromRGB(174,133,43),Color3.fromRGB(135,74,190),Color3.fromRGB(46,142,92),Color3.fromRGB(193,99,45)}
-local zoom=1
-local lastTree
-local pan=Vector2.zero
 local inspected,preview,roster
 local rosterY=0
 local function field(parent,text,x,y,w,h,color,maxSize)
@@ -343,108 +340,195 @@ local function animateJournal(dt)
   end
  end
 end
+local zoom=.72
+local focus=Vector2.new(800,800)
+local effects={
+  shield="Reduce incoming hits for 5s",heal="Restore health",cleanse="Clear harmful effects",
+  energy="Restore 45 energy",haste="Move faster for 5s",reflect="Return damage for 5s",
+  retreat="Disengage and gain speed",area="Hit nearby enemies",execute="Bonus below 25% HP",
+  double="Amplified strike",drain="Recover health on hit",slow="Slow prey for 4s",
+  weaken="Lower damage for 5s",expose="Boost incoming damage",burn="Burn over 4s",
+  bleed="Bleed over 4s",dash="Strike and gain speed",hybrid="Combine both elements",strike="Direct damage"
+ }
+local function constellation(g)
+ local view=frame(content,UDim2.new(.72,0,1,-45),UDim2.fromOffset(0,43),Color3.fromRGB(8,17,30))
+ view.Name='Constellation'
+ view.ClipsDescendants=true
+ view.Active=true
+ local canvas=Instance.new('Frame',view)
+ canvas.Name='Sky'
+ canvas.Size=UDim2.fromOffset(1600,1600)
+ canvas.BackgroundTransparency=1
+ local scale=Instance.new('UIScale',canvas)
+ local center=Vector2.new(800,800)
+ local function render()
+  scale.Scale=zoom
+  focus=Vector2.new(math.clamp(focus.X,0,1600),math.clamp(focus.Y,0,1600))
+  canvas.Position=UDim2.new(.5,-focus.X*zoom,.5,-focus.Y*zoom)
+ end
+ local function chip(text,x,w,cb,color)
+  local b=button(content,text,UDim2.fromOffset(w,32),UDim2.fromOffset(x,1),cb,color or ink)
+  b:FindFirstChildOfClass('UITextSizeConstraint').MaxTextSize=13
+  return b
+ end
+ local function fit() zoom=math.clamp(math.min(view.AbsoluteSize.X,view.AbsoluteSize.Y)/1440,.14,.72);focus=center;render() end
+ local function resize(amount,offset)
+  local before=zoom
+  zoom=math.clamp(zoom*amount,.14,2)
+  focus+=offset*(1/before-1/zoom)
+  render()
+ end
+ chip('−',0,31,function() resize(.8,Vector2.zero) end)
+ chip('+',36,31,function() resize(1.25,Vector2.zero) end)
+ chip('Fit',72,40,fit)
+ chip('Home',117,55,function() zoom=.72;focus=center;render() end)
+ local function polar(i,d,a)
+  local angle=(i-1)*math.pi/3-math.pi/2+a
+  return center+Vector2.new(math.cos(angle),math.sin(angle))*d
+ end
+ local function ring(radius,color)
+  local o=Instance.new('Frame',canvas)
+  o.Size=UDim2.fromOffset(radius*2,radius*2)
+  o.Position=UDim2.fromOffset(800-radius,800-radius)
+  o.BackgroundTransparency=1
+  Instance.new('UICorner',o).CornerRadius=UDim.new(1,0)
+  local stroke=Instance.new('UIStroke',o);stroke.Color=color;stroke.Transparency=.48
+ end
+ local function line(a,b,color,width)
+  local link=Instance.new('Frame',canvas)
+  link.AnchorPoint=Vector2.one*.5
+  link.Position=UDim2.fromOffset((a.X+b.X)/2,(a.Y+b.Y)/2)
+  link.Size=UDim2.fromOffset((b-a).Magnitude,width)
+  link.Rotation=math.deg(math.atan2(b.Y-a.Y,b.X-a.X))
+  link.BackgroundColor3=color;link.BorderSizePixel=0
+ end
+ local rng=Random.new(405)
+ for j=1,145 do
+  local star=Instance.new('Frame',canvas)
+  star.Size=UDim2.fromOffset(j%3+1,j%3+1)
+  star.Position=UDim2.fromScale(rng:NextNumber(),rng:NextNumber())
+  star.BorderSizePixel=0;star.BackgroundColor3=frost;star.BackgroundTransparency=rng:NextNumber(.45,.9)
+ end
+ for _,r in {92,164,319,482,640,735} do ring(r,Color3.fromRGB(57,86,109)) end
+ local points={}
+ local angles={0,-.25,.25,-.384,-.123,.123,.384,-.43,-.23,-.03}
+ local radii={164,319,319,482,482,482,482,640,640,640}
+ for i,branch in ipairs(branches) do
+  if content.AbsoluteSize.X>615 then
+   local shortcut=button(content,branch:sub(1,3):upper(),UDim2.new(.12,-34,0,32),UDim2.new((i-1)*.12,178-(i-1)*30,0,1),function()
+    focus=polar(i,400,0);zoom=math.clamp(math.min(view.AbsoluteSize.X,view.AbsoluteSize.Y)/625,.28,.92);render()
+   end,colors[i]:Lerp(ink,.48))
+   shortcut:FindFirstChildOfClass('UITextSizeConstraint').MaxTextSize=11
+  end
+  local tip=polar(i,738,0)
+  local title=caption(canvas,string.upper(branch),tip.X-84,tip.Y-14,168,28,19,colors[i]:Lerp(Color3.new(1,1,1),.46))
+  title.TextXAlignment=Enum.TextXAlignment.Center
+  for j=1,10 do
+   local id=branch..j
+   local n=C.Nodes[id]
+   local pt=polar(i,radii[j],angles[j])
+   points[id]=pt
+   local prev=points[n.requires] or center
+   local open=not n.requires or g.nodes[n.requires]
+   line(prev,pt,open and colors[i]:Lerp(gold,.45) or Color3.fromRGB(52,73,94),open and 4 or 2)
+  end
+ end
+ local core=frame(canvas,UDim2.fromOffset(136,136),UDim2.fromOffset(732,732),ink)
+ core:FindFirstChildOfClass('UICorner').CornerRadius=UDim.new(1,0)
+ edge(core,gold)
+ field(core,g.species,.1,.24,.8,.29,gold,23)
+ field(core,'LV '..g.level..'  /  '..g.points..' SP',.1,.55,.8,.15,frost,14)
+ local drag
+ local moved=false
+ local function locate(io)
+  return Vector2.new(io.Position.X,io.Position.Y)-view.AbsolutePosition
+ end
+ local function inside(v)
+  return v.X>=0 and v.Y>=0 and v.X<=view.AbsoluteSize.X and v.Y<=view.AbsoluteSize.Y
+ end
+ local bindings={}
+ local function listen(signal,fn) table.insert(bindings,signal:Connect(fn)) end
+ listen(Input.InputBegan,function(io)
+  if not gui.Enabled or not panel.Visible or not inside(locate(io)) then return end
+  if io.UserInputType==Enum.UserInputType.MouseButton1 or io.UserInputType==Enum.UserInputType.Touch then
+   moved=false;drag={input=io,at=locate(io),start=focus}
+  end
+ end)
+ listen(Input.InputChanged,function(io)
+  if not gui.Enabled or not panel.Visible then drag=nil;return end
+  local point=locate(io)
+  if io.UserInputType==Enum.UserInputType.MouseWheel and inside(point) then
+   resize(1.18^io.Position.Z,point-view.AbsoluteSize*.5)
+  elseif drag and (io==drag.input or io.UserInputType==Enum.UserInputType.MouseMovement) then
+   local delta=point-drag.at
+   if delta.Magnitude>4 then moved=true end
+   if moved then focus=drag.start-delta/zoom;render() end
+  end
+ end)
+ listen(Input.InputEnded,function(io)
+  if drag and (io==drag.input or io.UserInputType==Enum.UserInputType.MouseButton1) then drag=nil end
+ end)
+ view.Destroying:Connect(function() for _,c in ipairs(bindings) do c:Disconnect() end end)
+ for i,branch in ipairs(branches) do
+  for j=1,10 do
+   local id=branch..j
+   local n=C.Nodes[id]
+   local pt=points[id]
+   local known=g.nodes[id]
+   local available=not n.requires or g.nodes[n.requires]
+   local tint=known and colors[i]:Lerp(ink,.22) or available and colors[i]:Lerp(ink,.61) or ink
+   local b=button(canvas,'',UDim2.fromOffset(102,82),UDim2.fromOffset(pt.X-51,pt.Y-41),function()
+    if not moved then chosen=id;rebuild() end
+   end,tint)
+   b.Name=id
+   edge(b,chosen==id and gold or known and frost or colors[i])
+   local glyph=Instance.new('Frame',b)
+   glyph.BackgroundTransparency=1
+   glyph.Position=UDim2.fromOffset(39,10)
+   glyph.Size=UDim2.fromOffset(24,24)
+   drawIcon(glyph,n.kind,available and gold or colors[i]:Lerp(frost,.38))
+   field(b,n.name,.04,.46,.92,.48,available and Color3.new(1,1,1) or frost,15)
+   if known then field(b,'✓',.77,.04,.2,.2,gold,13) end
+  end
+ end
+ render()
+end
 rebuild=function()
  journalTab.BackgroundColor3=mode=='Inventory' and Color3.fromRGB(36,108,106) or ink
  treeTab.BackgroundColor3=mode=='Tree' and Color3.fromRGB(36,108,106) or ink
  preview=nil
  if roster then rosterY=roster.CanvasPosition.Y;roster=nil end
- if lastTree then pan=lastTree.CanvasPosition;lastTree=nil end
- content:ClearAllChildren();local g=active();if not g then label(content,'Your journal is empty. Tame a creature first!',UDim2.fromScale(1,1),UDim2.new());return end
+
+ content:ClearAllChildren()
+ local g=active()
+ local previewOnly=not g
+ if not g and mode=='Inventory' then
+  field(content,'Your first companion',.1,.32,.8,.14,gold,27)
+  field(content,'Follow the trail outside Oakheart. Press B near a wild beast and echo its calls.',.16,.5,.68,.18,frost,16)
+  return
+ end
+ if not g then g={nodes={},points=0,species='Preview',level=1} end
  if mode=='Inventory' then
  drawJournal()
  else
- local scroll=Instance.new('ScrollingFrame')
- lastTree=scroll
- scroll.Size=UDim2.new(.72,0,1,-42)
- scroll.Position=UDim2.fromOffset(0,42)
- scroll.BackgroundTransparency=1
- scroll.ScrollBarThickness=7
- scroll.CanvasSize=UDim2.fromOffset(640*zoom,6*390*zoom)
- scroll.Parent=content
- local canvas=Instance.new('Frame')
- canvas.Size=UDim2.fromOffset(640,2340)
- canvas.BackgroundTransparency=1
- canvas.Parent=scroll
- Instance.new('UIScale',canvas).Scale=zoom
- scroll.CanvasPosition=pan
- local function resize(delta)
-  local nextZoom=math.clamp(zoom+delta,.5,1.5)
-  local center=scroll.AbsoluteWindowSize*.5
-  local nextPan=(scroll.CanvasPosition+center)*(nextZoom/zoom)-center
-  zoom=nextZoom
-  lastTree=nil
-  pan=Vector2.new(math.max(0,nextPan.X),math.max(0,nextPan.Y))
-  rebuild()
- end
- button(content,'−',UDim2.fromOffset(32,30),UDim2.fromOffset(2,3),function() resize(-.25) end)
- label(content,math.round(zoom*100)..'%',UDim2.fromOffset(52,24),UDim2.fromOffset(37,6))
- button(content,'+',UDim2.fromOffset(32,30),UDim2.fromOffset(92,3),function() resize(.25) end)
- -- Rows follow the binary prerequisites in Config, with one column per depth.
- if content.AbsoluteSize.X>610 then
-  for i,branch in ipairs(branches) do
-   local shortcut=button(content,branch:sub(1,3):upper(),UDim2.new(.079,-4,0,29),UDim2.new((i-1)*.08,132,0,3),function()
-    scroll.CanvasPosition=Vector2.new(0,(i-1)*390*zoom)
-   end,colors[i]:Lerp(ink,.55))
-   shortcut:FindFirstChildOfClass('UITextSizeConstraint').MaxTextSize=11
-  end
- end
- local rows={2.75,1.5,4,1,2.5,3.5,4.5,.5,1.5,2.5}
- local depths={0,1,1,2,2,2,2,3,3,3}
- local positions={}
- for bi,branch in ipairs(branches) do
-  local top=(bi-1)*390
-  caption(canvas,string.upper(branch),12,top+4,160,24,15,gold)
-  for j=1,10 do
-   local id=branch..j
-   local n=C.Nodes[id]
-   local point=Vector2.new(74+depths[j]*160,top+32+rows[j]*70)
-   positions[id]=point
-   if n.requires then
-    local prev=positions[n.requires]
-    local link=Instance.new('Frame')
-    link.AnchorPoint=Vector2.new(.5,.5)
-    link.Position=UDim2.fromOffset((point.X+prev.X)/2,(point.Y+prev.Y)/2)
-    link.Size=UDim2.fromOffset((point-prev).Magnitude,3)
-    link.Rotation=math.deg(math.atan2(point.Y-prev.Y,point.X-prev.X))
-    link.BorderSizePixel=0
-    link.BackgroundColor3=g.nodes[n.requires] and gold or Color3.fromRGB(77,94,118)
-    link.Parent=canvas
-   end
-  end
- end
- for bi,branch in ipairs(branches) do
-  for j=1,10 do
-   local id=branch..j
-   local n=C.Nodes[id]
-   local point=positions[id]
-   local available=not n.requires or g.nodes[n.requires]
-   local tint=g.nodes[id] and colors[bi] or available and colors[bi]:Lerp(ink,.45) or ink
-   local node=button(canvas,n.name,UDim2.fromOffset(120,48),UDim2.fromOffset(point.X-60,point.Y-24),
-    function() chosen=id;rebuild() end,tint)
-   node.Text=''
-   local glyph=Instance.new('Frame',node)
-   glyph.BackgroundTransparency=1
-   glyph.Position=UDim2.fromOffset(5,12)
-   glyph.Size=UDim2.fromOffset(24,24)
-   drawIcon(glyph,n.kind,available and gold or colors[bi]:Lerp(frost,.4))
-   field(node,n.name,.27,.07,.7,.86,available and Color3.new(1,1,1) or frost,13)
-   node.TextColor3=available and Color3.new(1,1,1) or frost
-   edge(node,chosen==id and gold or colors[bi])
-   if chosen==id then node:FindFirstChildOfClass('UIStroke').Thickness=3 end
-  end
- end
+ constellation(g)
  local n=chosen and C.Nodes[chosen]
  local sheet=frame(content,UDim2.fromScale(.255,.98),UDim2.fromScale(.743,.01),ink)
  edge(sheet,gold:Lerp(ink,.6))
  field(sheet,g.points..'   SKILL POINTS',.03,.04,.94,.065,gold,14)
  if n then
   local tile=frame(sheet,UDim2.fromOffset(44,44),UDim2.new(.5,-22,.13,0),ink)
+  tile.Visible=content.AbsoluteSize.Y>270
   edge(tile,gold)
   local symbol=Instance.new('Frame',tile)
   symbol.BackgroundTransparency=1;symbol.Position=UDim2.fromOffset(10,10)
   drawIcon(symbol,n.kind,gold)
   field(sheet,n.name,.03,.29,.94,.09,Color3.new(1,1,1),19)
-  field(sheet,string.upper(n.kind)..'   /   '..n.cd..'s\n'..n.cost..' energy   •   '..n.range..' studs',.04,.39,.92,.125,frost,13)
+  field(sheet,(effects[n.kind] or n.kind)..'\n'..n.cd..'s   •   '..n.cost..' energy',.04,.39,.92,.125,frost,13)
+  if previewOnly then
+   field(sheet,'Bond with a creature to spend skill points.',.08,.58,.84,.2,gold,14)
+   return
+  end
   local can=g.nodes[chosen] or not n.requires or g.nodes[n.requires]
   field(sheet,state.summoned and 'Dismiss to edit' or not can and 'Needs '..C.Nodes[n.requires].name or g.nodes[chosen] and 'Choose an ability slot' or 'Costs one point',.03,.535,.94,.095,gold,13)
   local unlocked=g.nodes[chosen]
@@ -460,12 +544,12 @@ rebuild=function()
   end
  else
   field(sheet,'Choose a power',.08,.31,.84,.13,Color3.new(1,1,1),18)
-  field(sheet,'Follow a branch to unlock abilities. Equip up to four.',.09,.46,.82,.26,frost,14)
+  field(sheet,'Drag to explore. Scroll to zoom. Select a power to learn or equip it.',.09,.46,.82,.26,frost,14)
  end
 
  end
 end
-local function toggle(m) if bond then return end;panel.Visible=not panel.Visible or mode~=m;mode=m; if panel.Visible then rebuild() end end
+local function toggle(m) if gui:GetAttribute('MapOpen') or bond then return end;panel.Visible=not panel.Visible or mode~=m;mode=m; if panel.Visible then rebuild() end end
 local journalButton=button(gui,'I Journal',UDim2.fromOffset(95,36),UDim2.new(1,-210,0,15),function() toggle('Inventory') end);local powersButton=button(gui,'K Powers',UDim2.fromOffset(95,36),UDim2.new(1,-105,0,15),function() toggle('Tree') end)
 local scale=Instance.new('UIScale',hud)
 local function layout()
@@ -555,6 +639,8 @@ local function trial(now)
  timer.Size=UDim2.fromScale(math.clamp((q.deadline-now)/(q.deadline-open),0,1),1)
 end
 local function menus()
+ gui:SetAttribute("InMenu",panel.Visible)
+ gui:SetAttribute("Bonding",challenge.Visible)
  local show=not challenge.Visible and not panel.Visible
  journalButton.Visible=show
  powersButton.Visible=show
@@ -642,8 +728,8 @@ remote.OnClientEvent:Connect(function(kind,s)
  elseif kind=='SkillCue' then notify(s.species..'   /   '..s.text);return
  elseif kind~='State' then return end
  if state and state.active~=s.active then inspected=nil end;state=s;local g=active();updateHud(s,g);if s.message then notify(s.message) end;local sig=g and (tostring(s.active)..':'..#s.creatures..':'..g.points..':'..g.level..':'..g.xp..':'..tostring(s.summoned)..':'..tostring((s.lockUntil or 0)>workspace:GetServerTimeNow())..':'..table.concat(slots(),',')) or 'empty';if sig~=signature then signature=sig;if panel.Visible then rebuild() end elseif preview and g and (not inspected or inspected==s.active) and preview.mastery~=(g.mastery or 0) then preview.mastery=g.mastery or 0;preview.info.Text=string.format('%d skill points     •     %d mastery',g.points,preview.mastery) end end)
-local mouse=P:GetMouse();mouse.Button1Down:Connect(function() if bond or panel.Visible then return end;local m=mouse.Target and mouse.Target:FindFirstAncestorOfClass('Model');if m and m:GetAttribute('WildIndex') then selected=m:GetAttribute('WildIndex');notify('Target: '..m.Name) end end)
-Input.InputBegan:Connect(function(i,processed) if processed then return end;local k=i.KeyCode.Name;if bond then
+local mouse=P:GetMouse();mouse.Button1Down:Connect(function() if bond or panel.Visible or gui:GetAttribute("MapOpen") then return end;local m=mouse.Target and mouse.Target:FindFirstAncestorOfClass('Model');if m and m:GetAttribute('WildIndex') then selected=m:GetAttribute('WildIndex');notify('Target: '..m.Name) end end)
+Input.InputBegan:Connect(function(i,processed) if processed or gui:GetAttribute("MapOpen") then return end;local k=i.KeyCode.Name;if bond then
   if k=='B' then send('CancelBond') end
   local i=({One=1,Two=2,Three=3})[k]
   if i then answer(i) end
