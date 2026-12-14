@@ -61,6 +61,29 @@ def chain(points,width,c,g,taper=.8):
   box(x+dx*.5,y+dy*.5,z+dz*.5,width,length+width*.38,width,c,g,
       math.degrees(math.atan2(dz,dy)),0,-math.degrees(math.asin(dx/max(length,.001))))
   width*=taper
+# Individual shoulder span, height, length, ear and crest signature in catalog order.
+traits=[
+(100,108,108,4),(85,95,111,5),(90,95,83,2),(113,84,105,3),(95,90,100,1),(92,117,113,6),(122,87,106,3),(101,103,95,4),(128,113,110,5),(112,84,76,2),
+(84,104,83,5),(89,106,92,3),(90,100,89,6),(123,80,110,4),(82,104,94,2),(78,90,88,1),(96,106,98,5),(95,119,111,4),(105,83,79,3),(94,109,107,6),
+(101,87,82,2),(89,123,100,3),(105,94,95,4),(109,90,89,1),(135,115,118,6),(93,107,112,4),(91,109,119,2),(119,89,113,5),(112,101,94,4),(97,116,123,6),
+(117,91,88,3),(76,78,112,1),(77,126,96,2),(81,102,101,5),(118,74,132,3),(85,117,116,4),(124,117,112,6),(121,103,98,5),(130,97,107,6),(79,92,137,4),
+(78,128,99,2),(84,143,95,4),(115,89,107,5),(109,111,113,3),(139,110,122,2),(79,115,117,1),(140,119,116,6),(106,99,102,3),(70,135,109,5),(110,118,93,6),
+(96,79,114,4),(98,85,91,2),(126,107,109,5),(115,105,115,3),(82,110,94,4),(139,75,122,6),(87,127,115,3),(117,116,124,5),(88,108,145,4),(122,122,132,6)]
+# Curves are baked from Blender at two-frame intervals. Z lift, pitch, roll, gape, stride.
+clips={
+'Walk':[(0,0,0,0,0),(.09,3,3,0,27),(0,0,0,0,0),(.09,3,-3,0,-27),(0,0,0,0,0)],
+'Run':[(0,-8,0,6,-35),(.27,3,2,12,10),(.12,7,0,4,43),(-.1,-3,-2,10,8),(0,-8,0,6,-35)],
+'Leap':[(0,0,0,0,0),(-.24,8,0,0,-22),(.85,-16,0,17,23),(1.12,0,0,12,32),(.48,14,0,7,5),(-.18,9,0,2,-20),(0,0,0,0,0)],
+'Sleeping':[(-.49,16,8,0,0),(-.41,13,7,1,0),(-.49,16,8,0,0)],
+'Feeding':[(0,21,0,2,0),(-.09,30,0,16,0),(0,21,0,2,0)],
+'Drinking':[(-.1,32,0,1,0),(-.16,36,0,9,0),(-.1,32,0,1,0)],
+'Grooming':[(0,4,0,0,0),(-.07,17,23,12,0),(0,11,17,2,0),(-.04,18,24,8,0),(0,4,0,0,0)],
+'Limp':[(0,4,0,4,-13),(.04,9,9,7,14),(-.16,11,-5,8,5),(0,4,0,4,-13)],
+'Pant':[(0,7,0,6,0),(.07,3,0,18,0),(0,7,0,6,0)],
+}
+for name,lift,tilt,roll,jaw in [('Bite',.1,18,0,32),('Wolf',.46,12,7,30),('Bear',.61,21,-7,23),('Fox',.31,-6,26,13),('Cast',.39,-17,0,20),('Ultimate',.8,-15,15,32)]:
+ clips[name]=[(0,0,0,0,0),(-.15,-13,-roll*.5,jaw*.3,-7),(lift,-19,-roll,jaw,16),(lift*.5,tilt,roll,4,23),(-.11,8,roll*.3,1,-8),(0,0,0,0,0)]
+
 def creature(i,n,f,color,k):
  rng=random.Random(i+409)
  color={'Sabertooth':'ED9635','Lynx':'E4E4F0','Emberdrake':'803631','Snowshoe':'FFF4F5','Jadehorn':'D8FFF2','Wyvern':'3259B5','Thunderbird':'286FC1','Rhino':'86798F','Moonhare':'E7C9FF','Orchidcat':'D16691'}.get(n,color)
@@ -96,9 +119,9 @@ def creature(i,n,f,color,k):
  elif bird:
   for j in range(3):box(0,y-.11-j*.095,z-.89-j*.32,.77-j*.2,.43-j*.065,.57 if k!='bill' else 1.05,7,head,9)
  elif not bug:
-  box(0,y-.46,z-.92-muzzle*.36,face*.59,.36,muzzle+.14,3,head)
-  box(0,y-.34,z-.97-muzzle*.36,face*.58,.17,muzzle+.12,4,head)
-  if drake or f=='cat':box(0,y-.39,z-1.05-muzzle*.36,.54,.18,muzzle+.1,8,head)
+  box(0,y-.46,z-.92-muzzle*.36,face*.59,.36,muzzle+.14,3,'jaw')
+  box(0,y-.34,z-.97-muzzle*.36,face*.58,.17,muzzle+.12,4,'jaw')
+  if drake or f=='cat':box(0,y-.39,z-1.05-muzzle*.36,.54,.18,muzzle+.1,8,'jaw')
   rounded(0,y-.09,z-.75-muzzle*.42,face*.65,.56,muzzle+.24,3,head,.1)
   box(0,y+.02,z-.87-muzzle*.95,.58,.28,.22,8 if f=='pig' or tiny else 4,head)
   box(0,y+.18,z-.79-muzzle*.92,.35,.06,.13,2,head)
@@ -106,10 +129,10 @@ def creature(i,n,f,color,k):
   def side(x,Y,Z,W,H,D,c,G=head,rx=0,ry=0,rz=0):box(s*x,Y,Z,W,H,D,c,G,rx,s*ry,s*rz)
   # Eye rims, iris, pupil, catchlight and expressive brow.
   ex=face*.322;ey=y+(.14 if tiny else .22);ez=z-.8
-  side(ex,ey,ez,.49,.49,.19,4)
-  side(ex,ey-.02,ez-.1,.34,.34,.08,6)
-  side(ex-.04,ey+.01,ez-.15,.15,.29,.055,4)
-  side(ex+.084,ey+.09,ez-.19,.104,.11,.045,5)
+  side(ex,ey,ez,.49,.49,.19,4,'eyes')
+  side(ex,ey-.02,ez-.1,.34,.34,.08,6,'eyes')
+  side(ex-.04,ey+.01,ez-.15,.15,.29,.055,4,'eyes')
+  side(ex+.084,ey+.09,ez-.19,.104,.11,.045,5,'eyes')
   side(ex,ey+.25,ez-.09,.59,.14,.21,9,rz=16 if not tiny else -7)
   side(face*.475,y+.08,z-.28,.14,.32,.55,1)
   for j in range(3):
@@ -117,8 +140,8 @@ def creature(i,n,f,color,k):
   if not (bug or bird or shell or lizard):
    height=1.67 if tiny else 1.05 if f=='vulpine' else .55 if bulk else .8
    for j in range(3):
-    side(.61+j*.09,y+.61+height*(j+.35)/3,z+.13+j*.085,.58-j*.12,height*.45,.48-j*.07,9 if j==2 else 0,rz=-11)
-    if j<2:side(.61+j*.09,y+.62+height*(j+.36)/3,z-.12+j*.11,.31-j*.07,height*.31,.08,8 if not tiny else 6,rz=-11)
+    side(.61+j*.09,y+.61+height*(j+.35)/3,z+.13+j*.085,.58-j*.12,height*.45,.48-j*.07,9 if j==2 else 0,G='ears',rz=-11)
+    if j<2:side(.61+j*.09,y+.62+height*(j+.36)/3,z-.12+j*.11,.31-j*.07,height*.31,.08,8 if not tiny else 6,G='ears',rz=-11)
    if k=='tufts':side(.88,y+1.57,z+.26,.13,.57,.17,4,rz=-20)
   if n=='Sabertooth' or k=='tusks' or drake or lizard:
    size=.96 if k=='fangs' else .65 if k=='tusks' else .28
@@ -215,14 +238,19 @@ def creature(i,n,f,color,k):
   box(0,y-.71,z+.26,face*.92,.27,1.25,7)
   box(0,y-.81,z-.48,.68,.7,.17,7,'body',0,0,45)
   box(0,y-.81,z-.59,.43,.43,.14,11,'body',0,0,45)
+ count=traits[i][3]
+ for j in range(count):
+  box(0,h+depth*.5+.08,-.97+j*.39,.32,.19+.09*(count-j),.32,6 if j%2==0 else 7,'body',24)
  return palette
 for i,(n,f,c,size,temper,style,k) in enumerate(catalog):
  parts=[]
  palette=creature(i,n,f,c,k)
+ sx,sy,sz,count=traits[i]
+ parts=[(g,c,round(x*sx/100,3),round(y*sy/100,3),round(z*sz/100,3),round(w*sx/100,3),round(h*sy/100,3),round(d*sz/100,3),*angles) for g,c,x,y,z,w,h,d,*angles in parts]
  roots[n]=assembly(n,palette,((i%10)*12,(i//10)*14,0),float(size)/100,groups[i//10])
  ids=[records.setdefault(p,len(records)+1) for p in parts]
  models[n]=(palette,ids)
-scene['edition']='BEASTBOUND 0.409'
+scene['edition']='BEASTBOUND 0.410'
 def lua(v):
  if isinstance(v,(tuple,list)):return '{'+','.join(map(lua,v))+'}'
  return json.dumps(v)
@@ -231,4 +259,33 @@ for record in records:out.append(lua(record)+',')
 out+=['},species={']+[n+'='+lua(v)+',' for n,v in models.items()]+['}}']
 (shared/'Voxels.luau').write_text('\n'.join(out)+'\n')
 print('Creature library',len(models),len(records),min(len(m[1]) for m in models.values()),max(len(m[1]) for m in models.values()))
+scene.render.fps=24
+tracks={}
+start=1
+for clip,keys in clips.items():
+ scene.timeline_markers.new(clip,frame=start)
+ for root in roots.values():
+  for obj in root.children:
+   group=obj.name.split(' · ')[-1]
+   for j,(lift,pitch,roll,jaw,swing) in enumerate(keys):
+    frame=start+j*4
+    angle=pitch if group in ('head','jaw','eyes','ears') else 0
+    if group=='jaw':angle+=jaw
+    if ':' in group:
+     a,b=map(float,group.split(':'));angle=swing*(1 if a*b>0 else -1)
+    pivot=Vector((0,1.35,2.5)) if group in ('head','jaw','eyes','ears') else Vector((0,0,1.7))
+    obj.rotation_euler=(-radians(angle),radians(roll),0)
+    obj.location=pivot-obj.rotation_euler.to_matrix()@pivot+Vector((0,0,lift))
+    for prop in ['location','rotation_euler']:obj.keyframe_insert(data_path=prop,frame=frame)
+ tracks[clip]=[]
+ for t in range(0,4*(len(keys)-1)+1,2):
+  scene.frame_set(start+t)
+  def child(g):return next(o for o in roots['Wolf'].children if o.name.endswith(' · '+g))
+  body=child('body');head=child('head')
+  def pitch(o):return -math.degrees(o.rotation_euler.x)
+  tracks[clip].append([round(x,4) for x in (body.location.z+1.7*(cos(body.rotation_euler.y)-1),pitch(head),math.degrees(body.rotation_euler.y),pitch(child('jaw'))-pitch(head),pitch(child('-1:-1')))])
+ start+=len(keys)*4
+scene.frame_end=start-4;scene.frame_set(1)
+(shared/'Motion.luau').write_text('return {\n'+''.join(k+'='+lua(v)+',\n' for k,v in tracks.items())+'}\n')
+
 bpy.ops.wm.save_as_mainfile(filepath=str(here/'Wildlife.blend'),compress=True)

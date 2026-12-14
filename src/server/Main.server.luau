@@ -40,12 +40,18 @@ local function sync(p,s,msg,periodic)
  local g=s.data.creatures[s.data.active];local r=s.r
  -- Lightweight resource updates never resend the entire collection.
  local target=s.target
+ if r then
+  r.model:SetAttribute("Injured",r.hp<maxhp(r.g)*.27)
+  r.model:SetAttribute("Exhausted",r.energy<16)
+ end
  local state={crowns=s.data.crowns or 0,seals=s.data.seals or {},resonance=r and math.floor(r.charge or 0) or 0,opponent=target and target.g.element,active=s.data.active,hp=r and math.floor(r.hp) or 0,maxhp=g and maxhp(g) or 0,energy=r and math.floor(r.energy) or 0,summoned=r~=nil,mode=s.mode,message=msg,cd=r and r.cd or {},saved=s.loaded,target=s.target and s.target.index,lockUntil=s.lockUntil or 0,mastery=g and g.mastery}
  if not periodic or not s.sent then
   state.creatures=s.data.creatures;s.sent=true
  end
  remote:FireClient(p,"State",state)
 end
+local Kingdom=require(script.Parent.KingdomLife)
+Kingdom.build(scenery,states,sync,Rig)
 local Market=require(script.Parent.Market)
 Market.mount(scenery,states,remote,sync)
 local function clear(s) if s.duel then life.finish(s.duel,"Practice ended") end;if s.r then local r=s.r;s.runtime=s.runtime or {};s.runtime[r.g.seed]={hp=r.hp,energy=r.energy,cd=r.cd};s.lockUntil=workspace:GetServerTimeNow()+(r.hp<=0 and 30 or 10);r.model:Destroy();s.r=nil end;s.target=nil;s.mode="Follow" end
@@ -82,7 +88,8 @@ Players.PlayerAdded:Connect(setup);for _,p in ipairs(Players:GetPlayers()) do ta
 Players.PlayerRemoving:Connect(function(p) local s=states[p];if s then clear(s);states[p]=nil;save(p,s,true) end end)
 game:BindToClose(function() for p,s in pairs(states) do save(p,s,true) end end)
 local function refreshPlate(r)
- local name=r.boss and ("Ancient Titan "..(r.titanPhase or 1)) or (r.g.juvenile and "Young " or r.g.moonlit and "Moonlit " or "Wild ")..r.g.species
+ local name=r.boss and ((r.role=="Guardian" and r.g.species.." Guardian " or "Ancient Titan ")..(r.titanPhase or 1)) or (r.g.juvenile and "Young " or r.g.moonlit and "Moonlit " or "Wild ")..r.g.species
+ r.model:SetAttribute("Injured",r.hp<r.max*.27)
  r.label.Text=string.format("%s  •  Lv. %d     %d / %d",name,r.g.level,math.ceil(r.hp),r.max)
  r.label.Text..="\n"..r.g.element.."  /  "..B.disposition(r.g).."  •  "..(r.model:GetAttribute("Activity") or "Roaming")
  r.healthFill.Size=UDim2.fromScale(math.clamp(r.hp/r.max,0,1),1)
@@ -123,7 +130,7 @@ local fieldSlots={1,2,3,3,11,21,32,41,42,52,5,12,23,33,55}
 local campIds={1,1,1,2,3,4,5,6,6,7,2,3,4,5,7}
 local function spawnWild(i)
  if wild[i] then return end
- local event=Ecology.spawn(i)
+ local event=Kingdom.encounters[i] or Ecology.spawn(i)
  if i>=83 and not event then return end
  local slot=fieldSlots[i-68]
  local id=slot or i-8
@@ -154,8 +161,9 @@ local function spawnWild(i)
   if water>9 and math.abs(ground(pos).Y-h)<2 and (zone==1 or Atlas.region(x,z)==zone) then break end
  end
  end
- local r=make(g,pos);r.zone=zone;r.role=event and event.role;r.model:SetAttribute("Role",r.role);r.home=r.position;r.index=i;r.model:SetAttribute("WildIndex",i);r.boss=i==8;if r.boss then r.hp*=4;r.model:SetAttribute("TitanPhase",1) end;r.max=r.hp;wild[i]=r;label(r)
+ local r=make(g,pos);r.zone=zone;r.role=event and event.role;r.model:SetAttribute("Role",r.role);r.home=r.position;r.index=i;r.model:SetAttribute("WildIndex",i);r.boss=i==8 or r.role=="Guardian";if r.boss then r.hp*=4;r.model:SetAttribute("TitanPhase",1) end;r.max=r.hp;wild[i]=r;label(r)
 end
+for i=121,129 do spawnWild(i) end
 for i=1,117 do spawnWild(i) end
 local function fx(pos,color,size)
  local element="Fire";for k,v in pairs(C.Colors) do if v==color then element=k end end
@@ -401,7 +409,7 @@ local function react(p,s,r,key,now)
    sync(p,s,"Build 100 resonance and target a nearby beast");return
   end
   if workspace:Raycast(r.root.Position,t.root.Position-r.root.Position,ignoreWall) then return end
-  r.charge=0;r.busyUntil=now+.95
+  r.charge=0;r.busyUntil=now+.95;r.model:SetAttribute("MoveName","Ultimate");r.model:SetAttribute("Windup",.78);r.model:SetAttribute("AttackAt",now)
   remote:FireAllClients("Surge",{source=r.root,aim=t.root,color=C.Colors[r.g.element],element=r.g.element})
   task.delay(.78,function()
    if s.r~=r or s.duel or s.bond or s.target~=t or r.hp<=0 or t.hp<=0 or t.bondOwner or t.trainer or (r.position-t.position).Magnitude>42 then return end
@@ -432,6 +440,15 @@ remote.OnServerEvent:Connect(function(p,cmd,arg)
  if s.bond then
   if cmd=="Respond" then respond(p,s,arg,now) end
   return
+ end
+ if cmd=="Charm" and g and not s.duel and type(arg)=="string" then
+  local cost=({None=0,Bell=0,Sun=3,Prism=7})[arg]
+  local count=0
+  for _ in pairs(s.data.seals or {}) do count+=1 end
+  if not cost or count<cost then sync(p,s,"Collect more gate seals first.");return end
+  g.charm=arg
+  if r then r.model:SetAttribute("Charm",arg) end
+  sync(p,s,"Companion charm updated.");return
  end
  if cmd=="Buy" then Market.buy(p,s,arg,maxhp,sync,remote);return end
  if cmd=="Ranger" then life.command(p,s,root,arg,now);return end

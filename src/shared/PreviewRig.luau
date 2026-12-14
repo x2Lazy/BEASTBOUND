@@ -23,10 +23,12 @@ function Rig.new(species,accent,seed,g)
  local root=piece(m,"Root",Vector3.one,CFrame.new(),base);root.Transparency=1;m.PrimaryPart=root;root.CanQuery=true;root.Size=Vector3.new(2.8,3,4)*scale
  local parts={}
  m:SetAttribute("Form",f)
- if genes.mutation or (g and g.moonlit) then m:SetAttribute("CoatOverride",base) end
+ if genes.rank>=4 then base=base:Lerp(accent,.38) end
+ if genes.rank>=4 or genes.mutation or (g and g.moonlit) then m:SetAttribute("CoatOverride",base) end
+ m:SetAttribute("Charm",g and g.charm or nil)
  m:SetAttribute("Stage",stage);m:SetAttribute("Path",g and g.path or nil)
  if not game:GetService("RunService"):IsServer() then
-  local carving,items=require(script.Parent.Carving).build(species,scale,m:GetAttribute("CoatOverride"),stage,m:GetAttribute("Path"))
+  local carving,items=require(script.Parent.Carving).build(species,scale,m:GetAttribute("CoatOverride"),stage,m:GetAttribute("Path"),m:GetAttribute("Charm"))
   for part,rec in pairs(items) do table.insert(parts,{p=part,cf=rec.cf,g=rec.group}) end
   carving.Parent=m
   return {model=m,root=root,parts=parts,scale=scale,position=Vector3.zero,yaw=0,phase=0}

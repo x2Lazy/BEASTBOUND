@@ -1,7 +1,7 @@
 -- Blender assembly records live on the client. Only the original hit box is selectable.
 local data=require(script.Parent:WaitForChild("Voxels"))
 local Carving={}
-function Carving.build(species,scale,base,stage,path)
+function Carving.build(species,scale,base,stage,path,charm)
  local record=data.species[species]
  if not record then return end
  local model=Instance.new("Model")
@@ -28,11 +28,17 @@ function Carving.build(species,scale,base,stage,path)
   local b=data.parts[id]
   add(b[1],palette[b[2]+1],table.unpack(b,3))
  end
+ if base then
+  for _,side in {-1,1} do
+   for j=1,3 do add("body",palette[7],side*.66,2.97-j*.08,j*.49-.8,.24,.89-j*.12,.29,28,0,-side*32,true) end
+  end
+ end
  for j=1,stage or 0 do
   for _,s in ipairs({-1,1}) do
    add("body",Color3.fromHex(path=="Dawn" and "FFCE66" or "AD87FF"),s*.86,3.23,j*.65-1.25,.25,1.35,.49,32,0,-s*37,true)
   end
  end
+ require(script.Parent.Charms)(model,charm,.24*scale,CFrame.new(0,1.85*scale,-2.32*scale),pieces)
  return model,pieces
 end
 return Carving

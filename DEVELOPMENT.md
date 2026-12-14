@@ -1,5 +1,13 @@
 # BEASTBOUND development notes
 
+## v0.410 · The Living Kingdom
+
+The Blender generator now uses 60 sets of proportions in catalog order. Keep the traits table aligned with Bestiary. Wildlife.blend contains a 24 fps timeline with 15 named markers. Run the wildlife command below to rebuild the project, Voxels, Motion and the field plate. The clips are generated from shared key poses and sampled in Blender. Choreography interpolates five channels at runtime and Visuals layers procedural turns, blinking, ear movement, body reactions and foot placement. The game uses local part assemblies and does not require a cloud animation upload.
+
+KingdomLife builds the new structures in Roblox. Slots 121–126 belong to guardians and 127–129 to hidden temple residents. Guild tracks rivalries and trades within the current server. Player contacts, reputation and the optional cosmetic charm use the existing player payload. The server validates seal counts when equipping. The Pack uses viewport models from Charms. The Figma source contains layout studies. Live artwork, text sizing and transitions are implemented in Skytrail. ForgeGUI artwork is pending sign-in.
+
+In an isolated Studio playtest, verify the welcome buttons, rotating journal, charm removal and locked charms. Check all 60 rigs and every curve sample. Visit the three temple entrances with an active companion and walk back through the return seals. Check that the player and companion arrive together. Repeat after combat. Observe the ranger schedule through a day change and verify save persistence in a separate test universe before publishing.
+
 ## v0.409 · The Seven Seals
 
 ### Build the artwork

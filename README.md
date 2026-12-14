@@ -2,6 +2,14 @@
 
 A creature-taming adventure built in Roblox Studio. Explore Oakheart and six surrounding habitats, bond with wild beasts, develop their powers and challenge traveling rangers.
 
+## v0.410 · The Living Kingdom
+
+Press **Play** on the new welcome screen. Open **I** and drag your companion to rotate the preview. Use the wheel or the on-screen controls to zoom. Open **Pack** to equip a cosmetic charm on the active companion. The Trail Bell is free. Sun Crest and Star Prism unlock at three and seven passport stamps.
+
+At each camp, look west of the tents for a new building. Rest at an inn or stable, shop at Moon Shop or check the guild notice. Six guardians patrol the outer regions. Explore the three caves and hold **R** at a glowing seal to enter the temple beneath it. The return seal is behind you. Finish combat before leaving.
+
+[Blender models and animation timeline](art/Wildlife.blend) · [Figma menu and pack layouts](https://www.figma.com/design/w0ZE15aWqgNv0OLzP9Wgg3?node-id=4-5) · [Layout source](art/skytrail.figma.js)
+
 ## v0.409 · The Seven Seals
 
 ![Six of the sixty close-up models](art/Fieldplate.png)

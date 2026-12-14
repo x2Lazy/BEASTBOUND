@@ -44,6 +44,9 @@ function Guild.start(ctx,people,say,walk)
   local i=n.id
   n.kind=profiles[i][1];n.paceBase=profiles[i][3]
   n.region=ctx.campIds[i];n.site=ctx.camps[n.region]
+  n.house=V(n.site.x-21+(i%3-1)*3,0,n.site.z+11)
+  n.model:SetAttribute("Residence",n.house)
+  n.model:SetAttribute("Occupation",n.kind)
   n.base=V(n.site.x,0,n.site.z-15)
   n.stock=(i<=7 or i==9 or i==10) and {6,1} or {1,6}
   n.friends={};n.training=0;n.exchange=0;n.expedition=0
@@ -104,6 +107,9 @@ function Guild.start(ctx,people,say,walk)
    elseif m.visits>1 then words="Good to see you again, "..p.DisplayName..". "..profiles[n.id][2]
    elseif workspace:GetAttribute("Weather")=="Rain" then words="Come under the canvas at "..n.site.name..". We can wait out the rain."
    else words=profiles[n.id][2] end
+   if m.visits%3==0 and m.tasks>0 then words="You have helped me "..m.tasks.." times. I tell every new scout about you!" end
+  elseif action=="Hint" and n.rival then
+   words="My rival "..n.rival.model.Name.." and I train near "..n.site.name..". "..words
   elseif action=="Hint" and n.friend then
    words=words.." My friend "..n.friend.model.Name.." patrols "..n.site.name.."."
   end
@@ -123,6 +129,17 @@ function Guild.start(ctx,people,say,walk)
   friends(a,b);friends(b,a)
   a.exchange=now+29;b.exchange=a.exchange
   local spar=a.pet and b.pet and (a.lastTrade or b.lastTrade or a.kind=="Challenger" or b.kind=="Challenger")
+  if a.pet and b.pet and a.lastSpar and b.lastSpar and not a.reserve and not b.reserve then
+   a.pet,b.pet=b.pet,a.pet
+   a.pet.trainer=a;b.pet.trainer=b
+   for _,r in {a,b} do
+    r.pet.model:SetAttribute("Trainer",r.model.Name);r.pet.model:SetAttribute("Training",r.training)
+    r.freeAt=now+50;r.lastSpar=nil
+    r.model:SetAttribute("PetTrades",(r.model:GetAttribute("PetTrades") or 0)+1)
+    say(r,"I'll train "..r.pet.g.species.." this time!",now)
+   end
+   return
+  end
   if spar and not a.lastSpar and not b.lastSpar then
    local match={a=a,b=b,next=now+1,round=0,score=0}
    a.practice=match;b.practice=match;a.lastSpar=true;b.lastSpar=true
@@ -165,6 +182,8 @@ function Guild.start(ctx,people,say,walk)
     a.practice=nil;b.practice=nil
     local victor=d.score>0 and a or b
     train(a);train(b);train(victor)
+    a.rival=b;b.rival=a
+    a.model:SetAttribute("Rival",b.model.Name);b.model:SetAttribute("Rival",a.model.Name)
     say(victor,"Great match! Let's train again.",now)
     victor.model:SetAttribute("Wins",(victor.model:GetAttribute("Wins") or 0)+1)
    end
@@ -215,7 +234,7 @@ function Guild.start(ctx,people,say,walk)
   local tired=night and n.kind~="Night owl" or n.kind=="Night owl" and hour>=8 and hour<12
   local market=hour>=12 and hour<14 or hour>=18 and hour<19 or now%68<14
   if (tired or rain or market) and not n.target then
-   local goal=home+V(0,0,(tired or rain) and 15 or 0)
+   local goal=(tired or rain) and n.house or home
    n.mood=tired and "Off duty" or rain and "Sheltering" or "Meeting patrol"
    if (goal-n.position).Magnitude<4 then
     if tired then n.mood="Sleeping" end

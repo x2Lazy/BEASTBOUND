@@ -63,3 +63,20 @@ game:GetService("RunService").Heartbeat:Connect(function(dt)
   end
  end
 end)
+
+-- Synchronized meteor showers above the open sky. Suppress them beneath the map.
+task.spawn(function()
+ local tween=game:GetService("TweenService")
+ while true do
+  task.wait(1)
+  local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+  local t=workspace:GetServerTimeNow()
+  if not root or root.Position.Y< -30 or player:GetAttribute("ReducedFX") or t%150>19 then continue end
+  local start=root.Position+Vector3.new(rng:NextNumber(-100,100),110,rng:NextNumber(-110,110))
+  local finish=start+Vector3.new(64,-65,24)
+  local meteor=localPart("Starfall");meteor.Material=Enum.Material.Neon;meteor.Color=Color3.fromHex("FFE088")
+  meteor.CFrame=CFrame.lookAt(start,finish);meteor.Size=Vector3.new(.52,.52,8);meteor.Transparency=0
+  tween:Create(meteor,TweenInfo.new(1.05),{Position=finish,Transparency=1}):Play()
+  game.Debris:AddItem(meteor,1.2)
+ end
+end)

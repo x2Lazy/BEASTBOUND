@@ -3,6 +3,7 @@ local RS=game:GetService("ReplicatedStorage")
 local Tween=game:GetService("TweenService")
 local Debris=game:GetService("Debris")
 local world=workspace:WaitForChild("BeastboundRuntime")
+local choreograph=require(script.Parent.Choreography)
 local rigs={}
 local light=game.Players.LocalPlayer:GetAttribute("ReducedFX")==true
 local Carving=require(RS:WaitForChild("BeastboundShared"):WaitForChild("Carving"))
@@ -108,8 +109,10 @@ Run.RenderStepped:Connect(function(dt)
     r.elapsed=.25;continue
    end
   end
+  if r.full and r.charm~=m:GetAttribute("Charm") then drop(r) end
   if not installed and r.want and not r.full then
-   r.detail,r.full=Carving.build(m.Name,r.scale,m:GetAttribute("CoatOverride"),m:GetAttribute("Stage"),m:GetAttribute("Path"))
+   r.charm=m:GetAttribute("Charm")
+   r.detail,r.full=Carving.build(m.Name,r.scale,m:GetAttribute("CoatOverride"),m:GetAttribute("Stage"),m:GetAttribute("Path"),r.charm)
    if r.full then
     for p in pairs(r.parts) do if p.Parent then p.LocalTransparencyModifier=1 end end
     r.detail.Parent=detailFolder;r.elapsed=.25;installed=true
@@ -136,7 +139,7 @@ Run.RenderStepped:Connect(function(dt)
   local elapsed=now-(m:GetAttribute("ReactAt") or -10)
   local reaction=m:GetAttribute("Reaction")
   local form=r.form
-  if form=="rabbit" then
+  if form=="rabbit" and not r.full then
    local hop=math.max(0,math.sin(r.phase)) * gait
    base*=CFrame.new(0,hop*.72*sc,0)*CFrame.Angles(.19*math.cos(r.phase)*gait,0,0)
   elseif form=="bird" or form=="insect" or form=="dragon" then
@@ -190,7 +193,10 @@ Run.RenderStepped:Connect(function(dt)
   local activity=m:GetAttribute("Activity")
   local down=activity=="Sleeping" and .8 or (activity=="Drinking" or activity=="Foraging" or activity=="Feeding") and .52 or 0
   r.down=(r.down or 0)+(down-(r.down or 0))*math.min(dt*5,1)
-  if activity=="Sleeping" then base*=CFrame.new(0,-.62*sc,0)*CFrame.Angles(0,0,.14) end
+  local pose=r.full and choreograph(r,m,activity,age,wind,action,now,dt)
+  if pose then
+   base*=CFrame.new(0,pose[1]*sc,0)*CFrame.Angles(0,0,pose[3]*.35)
+  elseif activity=="Sleeping" then base*=CFrame.new(0,-.62*sc,0)*CFrame.Angles(0,0,.14) end
   local chest=CFrame.new(0,bob,recoil*.24*sc)*CFrame.Angles(rise*.3,twist,.035*math.cos(r.phase)*gait)
   local active=r.full or r.parts
   local joints=r.joints or {};r.joints=joints;table.clear(joints)
@@ -199,7 +205,17 @@ Run.RenderStepped:Connect(function(dt)
     table.insert(bodies,p);table.insert(transforms,joints[v.group]*v.cf);continue
    end
    local g=v.group;local off=chest
-   if g=="head" then local pivot=Vector3.new(0,2.6,-1.3)*sc;off*=CFrame.new(pivot)*CFrame.Angles(-r.down-strike*.48+math.sin(r.phase)*.06*gait+breath*.03,.11*math.sin(os.clock()*1.3)*(1-gait),recoil*.13)*CFrame.new(-pivot)
+   if g=="head" or g=="eyes" or g=="ears" or g=="jaw" then local pivot=Vector3.new(0,2.6,-1.3)*sc;off*=CFrame.new(pivot)*CFrame.Angles((pose and -pose[2] or -r.down-strike*.48)+math.sin(r.phase)*.06*gait+breath*.03,.11*math.sin(os.clock()*1.3)*(1-gait),recoil*.13)*CFrame.new(-pivot)
+    if g=="jaw" then
+     local hinge=CFrame.new(0,2.45*sc,-2*sc)
+     off*=hinge*CFrame.Angles(-pose[4],0,0)*hinge:Inverse()
+    elseif g=="eyes" then
+     local blink=activity=="Sleeping" or (now+sc*4)%4.4<.13
+     if blink then off*=CFrame.new(0,0,.49*sc) end
+    elseif g=="ears" then
+     local ear=CFrame.new(0,3.3*sc,-1.7*sc)
+     off*=ear*CFrame.Angles(.19*math.sin(now*12)*math.max(0,math.cos(now*2))^6,0,0)*ear:Inverse()
+    end
    elseif g=="tail" then local pivot=Vector3.new(0,2,1.8)*sc;off*=CFrame.new(pivot)*CFrame.Angles(0,math.sin(os.clock()*2+r.phase*.3)*(m.Name=="Fox" and .42 or .2),0)*CFrame.new(-pivot)
    elseif g and g:sub(1,4)=="wing" then
     local side=tonumber(g:sub(5))
@@ -222,7 +238,7 @@ Run.RenderStepped:Connect(function(dt)
      local phase=r.phase+(x*z>0 and math.pi or 0)
      if form=="rabbit" then phase=r.phase+(z>0 and math.pi or 0)
      elseif r.speed>10 and not m:GetAttribute("Ranger") then phase=r.phase+(z>0 and math.pi or 0)+x*.47 end
-     local swing=math.sin(phase)*.56*gait
+     local swing=pose and pose[5]*(x*z>0 and -1 or 1) or math.sin(phase)*.56*gait
      local lift=(math.max(0,math.cos(phase))*.29*gait+(z<0 and math.max(0,rise)*1.2 or 0))*sc
      -- Counter the body's forward travel around the hip, keeping grounded paws fixed.
      local brace=-math.asin(shift/1.62)
@@ -273,9 +289,28 @@ local function arc(a,b,color)
   previous=nextPoint
  end
 end
+local function flare(pos,color,radius,element)
+ if light or #effects:GetChildren()>78 then return end
+ local count=element=="Lightning" and 11 or 8
+ local angle=math.random()*math.pi
+ for i=1,count do
+  local a=i*math.pi*2/count+angle
+  local dir=Vector3.new(math.cos(a),element=="Fire" and 1.3 or i%3*.24,math.sin(a)).Unit
+  local frame=CFrame.lookAt(pos+dir*.6,pos+dir)
+  local streak=piece(Vector3.new(.13,.12,.52),frame,i%3==0 and Color3.new(1,1,1) or color)
+  fade(streak,.29,{CFrame=frame+dir*radius,Size=Vector3.new(.03,.03,radius*.85)})
+ end
+ for j=1,2 do
+  local c=CFrame.new(pos)*CFrame.Angles(.4*j,angle,math.pi/2)
+  local disc=piece(Vector3.new(.055,.3,.3),c,color,Enum.PartType.Cylinder)
+  disc.Transparency=.67
+  fade(disc,.32,{Size=Vector3.new(.02,radius*(1+j*.38),radius*(1+j*.38))},j*.045)
+ end
+end
 local function effect(data)
  local pos,color,radius=data.position,data.color,data.size
  local element=data.element
+ if element then flare(pos,color,math.clamp(radius,2,7),element) end
  local core=piece(Vector3.one*.45,CFrame.new(pos),color,Enum.PartType.Ball)
  core.Transparency=.32
  fade(core,.2,{Size=Vector3.one*math.min(radius,2.3)})
@@ -354,6 +389,23 @@ RS:WaitForChild("BeastboundCommand").OnClientEvent:Connect(function(kind,data)
    if not data.aim.Parent then return end
    local dest=data.aim.Position
    arc(origin+Vector3.yAxis*3,dest,data.color)
+   task.delay(.28,function()
+    flare(dest,data.color,11,data.element)
+    if light then return end
+    for i=1,3 do
+     local spin=CFrame.Angles(0,i*2.09,0)
+     local last
+     for j=0,12 do
+      local t=j/12
+      local pt=dest+spin:VectorToWorldSpace(Vector3.new(math.cos(5*t)*6*(1-t),t*8-1,math.sin(5*t)*6*(1-t)))
+      if last then
+       local ribbon=piece(Vector3.new(.13,.38,(pt-last).Magnitude+.1),CFrame.lookAt((last+pt)/2,pt),data.color)
+       fade(ribbon,.35,{Position=ribbon.Position+Vector3.yAxis*2},t*.12)
+      end
+      last=pt
+     end
+    end
+   end)
    local orb=piece(Vector3.one*2,CFrame.new(origin+Vector3.yAxis*3),data.color,Enum.PartType.Ball)
    fade(orb,.31,{Position=dest,Size=Vector3.one*4})
   end)

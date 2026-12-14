@@ -3,20 +3,22 @@ local RS=game:GetService('ReplicatedStorage');local Run=game:GetService('RunServ
 local remote=RS:WaitForChild('BeastboundCommand');local shared=RS:WaitForChild('BeastboundShared');local C=require(shared.Config);local Rig=require(shared.PreviewRig)
 local F=require(shared:WaitForChild("Filigree"))
 local gui=Instance.new('ScreenGui');gui.Name='BeastboundHUD';gui.ResetOnSpawn=false;gui.Parent=P:WaitForChild('PlayerGui')
+local Sky=require(script.Parent.Skytrail)
+Sky.start(gui,remote)
 local state,bond,selected,chosen,slot=nil,nil,nil,nil,1
 local function send(a,b) remote:FireServer(a,b) end
-local function style(o,color) o.BackgroundColor3=color or Color3.fromHex("142932");local c=Instance.new('UICorner');c.CornerRadius=UDim.new(0,9);c.Parent=o;local st=Instance.new('UIStroke');st.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;st.Color=Color3.fromRGB(12,18,29);st.Thickness=1;st.Color=Color3.fromRGB(73,99,120);st.Parent=o
+local function style(o,color) o.BackgroundColor3=color or Color3.fromHex("204685");local c=Instance.new('UICorner');c.CornerRadius=UDim.new(0,9);c.Parent=o;local st=Instance.new('UIStroke');st.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;st.Color=Color3.fromRGB(12,18,29);st.Thickness=1;st.Color=Color3.fromRGB(73,99,120);st.Parent=o
  F.bevel(o,st)
 end
 local function frame(parent,size,pos,color) local f=Instance.new('Frame');f.Size=size;f.Position=pos;style(f,color);f.Parent=parent;return f end
 local function label(parent,t,size,pos) local l=Instance.new('TextLabel');l.Size=size;l.Position=pos;l.BackgroundTransparency=1;l.Text=t;l.TextColor3=Color3.new(1,1,1);l.Font=Enum.Font.GothamBold;l.TextScaled=true;l.TextWrapped=true;l.Parent=parent;return l end
-local function button(parent,t,size,pos,fn,color) local b=Instance.new('TextButton');b.Size=size;b.Position=pos;b.Text=t;b.TextColor3=Color3.new(1,1,1);b.Font=Enum.Font.GothamBold;b.TextScaled=true;b.TextWrapped=true;Instance.new('UITextSizeConstraint',b).MaxTextSize=18;style(b,color or Color3.fromHex("21404A"));b.Parent=parent;b.Activated:Connect(fn);return b end
+local function button(parent,t,size,pos,fn,color) local b=Instance.new('TextButton');b.Size=size;b.Position=pos;b.Text=t;b.TextColor3=Color3.new(1,1,1);b.Font=Enum.Font.GothamBlack;b.TextStrokeColor3=Color3.fromHex('102048');b.TextStrokeTransparency=.34;b.TextScaled=true;b.TextWrapped=true;Instance.new('UITextSizeConstraint',b).MaxTextSize=18;style(b,color or Color3.fromHex("177ADD"));b.Parent=parent;b.Activated:Connect(fn);return b end
 local function active() return state and state.creatures[state.active] end
 local function slots() local g=active();return g and (g.slots or {'Bolt','Burst','Mend','Rush'}) or {} end
 -- Companion HUD. Keep every displayed stat tied to the latest server snapshot.
-local ink=Color3.fromHex("0C1921")
-local gold=Color3.fromHex("F4CD86")
-local frost=Color3.fromHex("A6C5CA")
+local ink=Color3.fromHex("10234C")
+local gold=Color3.fromHex("FFDF55")
+local frost=Color3.fromHex("C3ECFF")
 local hud=frame(gui,UDim2.fromOffset(316,174),UDim2.fromOffset(14,12),ink)
 F.trim(hud)
 hud.Name='Companion'
@@ -25,9 +27,9 @@ local function edge(o,color)
  stroke.Thickness=1
  stroke.Color=color
 end
-local card=Color3.fromHex("142932")
-local sea=Color3.fromHex("70E8BD")
-local rim=Color3.fromHex("35535C")
+local card=Color3.fromHex("204685")
+local sea=Color3.fromHex("5AFFB4")
+local rim=Color3.fromHex("4786EB")
 hud.BackgroundColor3=card
 edge(hud,rim)
 local function caption(parent,t,x,y,w,h,size,color)
@@ -82,7 +84,7 @@ portrait.BackgroundTransparency=1;portrait.Ambient=frost;portrait.LightColor=Col
 portrait.LightDirection=Vector3.new(-1,-1,1)
 local lastPortrait
 local function updateHud(s,g)
- local token=g and (g.species..tostring(g.seed)..tostring(g.stage))
+ local token=g and (g.species..tostring(g.seed)..tostring(g.stage)..tostring(g.charm))
  if lastPortrait~=token then
   lastPortrait=token;portrait:ClearAllChildren()
   letter.Visible=g==nil;crest.Visible=g==nil
@@ -233,7 +235,7 @@ local function updateSlots(now)
    item.id=id
    item.accent=accent
    item.title.Text=i..'  '..(a and (a.name or id) or 'Locked')
-   drawIcon(item.icon,a and (a.kind or id) or 'shield',a and accent or frost)
+   drawIcon(item.icon,a and (a.kind or id) or 'shield',a and gold or frost)
   end
   local timeLeft=a and math.max(0,(state.cd[id] or 0)-now) or 0
   local status=not a and 'Tame first' or not state.summoned and 'Dismissed' or
@@ -243,10 +245,10 @@ local function updateSlots(now)
    item.tint=accent
    item.power=id
    local ready=status=='Ready'
-   local color=ready and accent or status=='Cooling' and gold or frost
-   item.status.TextColor3=color
+   local color=ready and gold or status=='Cooling' and gold or frost
+   item.status.TextColor3=ready and Color3.new(1,1,1) or color
    item.status.Text=ready and (a.cost..' energy') or status
-   item.box.BackgroundColor3=ready and ink:Lerp(accent,.22) or ink
+   item.box.BackgroundColor3=ready and Color3.fromHex(({"1756B3","97314D","086757","6E36B5"})[i]) or ink
    edge(item.box,ready and accent or ink:Lerp(color,.36))
    item.fill.BackgroundColor3=color
    item.fill.Visible=ready or status=='Cooling'
@@ -345,6 +347,7 @@ local function drawJournal()
   local center=Vector3.new(0,2.36,0)*rig.scale
   cam.CFrame=CFrame.lookAt(center+Vector3.new(.82,.24,-.65).Unit*distance*rig.scale,center)
  end
+ Sky.inspect(vp,rig,cam)
  vp:GetPropertyChangedSignal('AbsoluteSize'):Connect(focus)
  focus()
  preview={rig=rig,age=0,elapsed=0,speed=({Bear=1.7,Wolf=2.25,Fox=3})[C.Species[g.species].style]}
@@ -394,8 +397,8 @@ local function animateJournal(dt)
  local head=breath*neck*CFrame.Angles(.045*math.sin(t),.17*math.sin(t*.55),0)*neck:Inverse()
  local tail=breath*base*CFrame.Angles(.06*math.cos(t),.27*math.sin(t*1.4),0)*base:Inverse()
  for _,part in ipairs(r.parts) do
-  if not part.g or part.g=='head' or part.g=='tail' then
-   local transform=part.g=='head' and head or part.g=='tail' and tail or breath
+  if part.g=='head' or part.g=='jaw' or part.g=='ears' or part.g=='eyes' or part.g=='tail' then
+   local transform=part.g=='tail' and tail or head
    part.p.CFrame=transform*part.cf
   end
  end
@@ -574,7 +577,7 @@ local function guide()
   local id=(region-2)*10+i
   local def=B.list[id]
   local x,y=.01+(i-1)%2*.267,.15+math.floor((i-1)/2)*.133
-  local tile=button(content,'',UDim2.fromScale(.253,.116),UDim2.fromScale(x,y),function() index=id;rebuild() end,index==id and ink:Lerp(def.coat,.47) or ink)
+  local tile=button(content,'',UDim2.fromScale(.253,.116),UDim2.fromScale(x,y),function() index=id;rebuild() end,index==id and Color3.fromHex("027FC9") or card:Lerp(def.coat,.22))
   F.line(tile,UDim2.fromScale(.062,.5),UDim2.fromOffset(8,8),owned[def.name] and gold or def.coat,0,45)
   edge(tile,index==id and gold or def.coat)
   field(tile,string.format('%02d   %s',id,def.name),.02,.04,.96,.54,owned[def.name] and gold or Color3.new(1,1,1),16)
@@ -614,9 +617,9 @@ local function guide()
  end
 end
 rebuild=function()
- guideTab.BackgroundColor3=mode=='Guide' and Color3.fromRGB(36,108,106) or ink
- journalTab.BackgroundColor3=mode=='Inventory' and Color3.fromRGB(36,108,106) or ink
- treeTab.BackgroundColor3=mode=='Tree' and Color3.fromRGB(36,108,106) or ink
+ guideTab.BackgroundColor3=mode=='Guide' and Color3.fromRGB(28,148,221) or ink
+ journalTab.BackgroundColor3=mode=='Inventory' and Color3.fromRGB(28,148,221) or ink
+ treeTab.BackgroundColor3=mode=='Tree' and Color3.fromRGB(28,148,221) or ink
  preview=nil
  if roster then rosterY=roster.CanvasPosition.Y;roster=nil end
 
@@ -680,7 +683,7 @@ local function layout()
  scale.Scale=math.clamp(math.min((size.X-24)/316,size.Y/420),.65,1)
  local narrow=size.X<565
  for _,obj in gui:GetChildren() do
-  if obj:IsA('TextButton') and obj.Name~='Trail' then
+  if obj:IsA('TextButton') and obj.Name~='Trail' and obj.Name~='Pack' then
    local journal=obj.Text=='I Journal'
    obj.Position=UDim2.new(1,journal and -210 or -105,0,narrow and math.ceil(174*scale.Scale)+20 or 15)
   end
@@ -768,6 +771,8 @@ local function trial(now)
  local open=q.start+q.beat*count
  timer.Size=UDim2.fromScale(math.clamp((q.deadline-now)/(q.deadline-open),0,1),1)
 end
+journalButton.BackgroundColor3=Color3.fromHex("1386F6")
+powersButton.BackgroundColor3=Color3.fromHex("9846DE")
 local function menus()
  gui:SetAttribute("InMenu",panel.Visible)
  gui:SetAttribute("Bonding",challenge.Visible)
@@ -924,9 +929,9 @@ remote.OnClientEvent:Connect(function(kind,s)
   s.creatures=state.creatures
   if s.creatures[s.active] then s.creatures[s.active].mastery=s.mastery end
  end
- if state and state.active~=s.active then inspected=nil end;state=s;local g=active();updateHud(s,g);if s.message then notify(s.message) end;local sig=g and (tostring(s.active)..':'..#s.creatures..':'..g.points..':'..g.level..':'..g.xp..':'..tostring(g.path)..':'..tostring(s.summoned)..':'..tostring((s.lockUntil or 0)>workspace:GetServerTimeNow())..':'..table.concat(slots(),',')) or 'empty';if sig~=signature then signature=sig;if panel.Visible then rebuild() end elseif preview and preview.info and g and (not inspected or inspected==s.active) and preview.mastery~=(g.mastery or 0) then preview.mastery=g.mastery or 0;preview.info.Text=string.format('%d skill points     •     %d mastery',g.points,preview.mastery) end end)
-local mouse=P:GetMouse();mouse.Button1Down:Connect(function() if conversation.Visible or bond or panel.Visible or gui:GetAttribute("MapOpen") then return end;local m=mouse.Target and mouse.Target:FindFirstAncestorOfClass('Model');if m and m:GetAttribute('WildIndex') then selected=m:GetAttribute('WildIndex');notify('Target: '..m.Name) end end)
-Input.InputBegan:Connect(function(i,processed) if processed or conversation.Visible or gui:GetAttribute("MapOpen") then return end;local k=i.KeyCode.Name;if bond then
+ if state and state.active~=s.active then inspected=nil end;state=s;local g=active();updateHud(s,g);if s.message then notify(s.message) end;local sig=g and (tostring(s.active)..':'..tostring(g.charm)..':'..#s.creatures..':'..g.points..':'..g.level..':'..g.xp..':'..tostring(g.path)..':'..tostring(s.summoned)..':'..tostring((s.lockUntil or 0)>workspace:GetServerTimeNow())..':'..table.concat(slots(),',')) or 'empty';if sig~=signature then signature=sig;if panel.Visible then rebuild() end elseif preview and preview.info and g and (not inspected or inspected==s.active) and preview.mastery~=(g.mastery or 0) then preview.mastery=g.mastery or 0;preview.info.Text=string.format('%d skill points     •     %d mastery',g.points,preview.mastery) end end)
+local mouse=P:GetMouse();mouse.Button1Down:Connect(function() if gui:GetAttribute("Welcome") or gui:GetAttribute("Pack") or conversation.Visible or bond or panel.Visible or gui:GetAttribute("MapOpen") then return end;local m=mouse.Target and mouse.Target:FindFirstAncestorOfClass('Model');if m and m:GetAttribute('WildIndex') then selected=m:GetAttribute('WildIndex');notify('Target: '..m.Name) end end)
+Input.InputBegan:Connect(function(i,processed) if processed or gui:GetAttribute("Welcome") or gui:GetAttribute("Pack") or conversation.Visible or gui:GetAttribute("MapOpen") then return end;local k=i.KeyCode.Name;if bond then
   if k=='B' then send('CancelBond') end
   local i=({One=1,Two=2,Three=3})[k]
   if i then answer(i) end

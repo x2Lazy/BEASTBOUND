@@ -10,7 +10,7 @@ screen.Name="VerdantAtlas"
 screen.ResetOnSpawn=false
 screen.DisplayOrder=4
 local V,U,D=Vector2.new,UDim2.fromScale,UDim2.fromOffset
-local ink,cream,gold,sea=Color3.fromHex("0C1921"),Color3.fromHex("FFF4DA"),Color3.fromHex("F4CD86"),Color3.fromHex("70E8BD")
+local ink,cream,gold,sea=Color3.fromHex("132C5F"),Color3.fromHex("FFF4DA"),Color3.fromHex("F4CD86"),Color3.fromHex("70E8BD")
 local function box(parent,name,pos,size,color,kind)
  local f=Instance.new(kind or "Frame")
  f.Name=name;f.BackgroundColor3=color;f.BorderSizePixel=0;f.Position=pos;f.Size=size;f.Parent=parent
@@ -210,7 +210,7 @@ player:GetAttributeChangedSignal("ReducedFX"):Connect(function()
 end)
 local legend=label(panel,"◆  CAMP     •     ●  RANGER",U(.65,.025),U(.28,.037),sea,12)
 local function toggle(open)
- if hud:GetAttribute("Talking") or hud:GetAttribute("Bonding") then return end
+ if hud:GetAttribute("Welcome") or hud:GetAttribute("Pack") or hud:GetAttribute("Talking") or hud:GetAttribute("Bonding") then return end
  overlay.Visible=open
  hud:SetAttribute("MapOpen",open)
  hud.Enabled=not open
@@ -288,11 +288,11 @@ map.Activated:Connect(function(io)
  mark((uv-V(.5,.5))*1600)
  status.Text="Custom pin placed"
 end)
-action(panel,"Travel",U(.66,.64),U(.31,.09),Color3.fromHex("216a65"),function()
+action(panel,"Travel",U(.66,.64),U(.31,.09),Color3.fromHex("0B976D"),function()
  if selected~=1 and not ways[tostring(selected)] then status.Text="Discover this waystone first";return end
  remote:FireServer("Travel",selected)
 end)
-action(panel,"Pin camp",U(.66,.755),U(.145,.084),Color3.fromHex("435473"),function()
+action(panel,"Pin camp",U(.66,.755),U(.145,.084),Color3.fromHex("2861CA"),function()
  local v=A.camps[selected];mark(V(v.x,v.z));status.Text=v.name.." pinned"
 end)
 action(panel,"Gate",U(.817,.755),U(.085,.084),Color3.fromHex("815537"),function()
