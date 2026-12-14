@@ -18,29 +18,42 @@ Run.RenderStepped:Connect(function(dt)
   if not m.Parent then rigs[m]=nil;continue end
   local target=r.root.CFrame;local old=r.cf.Position
   if (target.Position-old).Magnitude>35 then r.cf=target else r.cf=r.cf:Lerp(target,1-math.exp(-18*dt)) end
-  local d=r.cf.Position-old;local speed=Vector3.new(d.X,0,d.Z).Magnitude/math.max(dt,.001);r.speed+=(math.min(speed,30)-r.speed)*(1-math.exp(-9*dt));local gait=math.clamp(r.speed/7,0,1);r.phase+=dt*r.speed*1.65
+  local d=r.cf.Position-old;local speed=Vector3.new(d.X,0,d.Z).Magnitude/math.max(dt,.001);r.speed+=(math.min(speed,30)-r.speed)*(1-math.exp(-9*dt));local gait=math.clamp(r.speed/7,0,1);r.phase+=dt*r.speed*(m.Name=="Bear" and 1.24 or m.Name=="Fox" and 1.89 or 1.55)
   local sc=r.scale;local base=r.cf*CFrame.new(0,-1.7*sc,0);local age=workspace:GetServerTimeNow()-(m:GetAttribute("AttackAt") or -100);local strike,shift=0,0
-  -- Wind up, make contact at the server's hit time, then ease back.
-  if age>=0 and age<.65 then
-   if m:GetAttribute("WildIndex") then
-    strike=math.max(0,1-age/.42)^2
-   elseif age<.2 then
-    strike=-.38*math.sin(age/.2*math.pi*.5)
-   elseif age<.31 then
-    local t=(age-.2)/.11
-    strike=-.38+1.38*t*t*(3-2*t)
-   else
-    strike=.5+.5*math.cos(math.pi*(age-.31)/.34)
+  local wind=m:GetAttribute("Windup") or .31
+  local action=m:GetAttribute("MoveName")
+  local charge,twist,rise=0,0,0
+  if wind>0 and age>=0 and age<wind+.38 then
+   local phase=math.min(1,age/wind)
+   charge=math.sin(math.pi*math.min(1,phase/.99))^2
+   local hit=math.clamp((age-wind+.13)/.13,0,1)
+   local recovery=math.clamp((age-wind)/.38,0,1)
+   strike=-.36*charge+hit*hit*(3-2*hit)*(.5+.5*math.cos(recovery*math.pi))
+   if action=="Bear" then rise=charge*.43-strike*.16
+   elseif action=="Wolf" then rise=-charge*.21+strike*.17
+   elseif action=="Fox" then twist=.44*charge-.21*strike;rise=.13*strike
+   elseif action=="Cast" then rise=.15*charge end
+   shift=strike*(m.Name=="Bear" and .43 or m.Name=="Fox" and .76 or .69)
+   local aim=m:GetAttribute("Aim")
+   if aim and action=="Wolf" then
+    local delta=(aim-r.cf.Position)*Vector3.new(1,0,1)
+    if delta.Magnitude>.2 then
+     local leap=math.clamp((age-wind+.25)/.25,0,1)
+     local back=math.clamp((age-wind)/.38,0,1)
+     local stride=leap*(1-back)
+     base+=delta.Unit*math.clamp(delta.Magnitude-3.3,0,7)*stride+Vector3.yAxis*math.sin(stride*math.pi)*.85
+    end
    end
-   local reach=m.Name=="Bear" and .46 or m.Name=="Fox" and .84 or .66
-   shift=strike*reach
    base*=CFrame.new(0,0,-shift*sc)
   end
-  local bob=math.sin(r.phase*2)*.045*gait*sc+math.sin(os.clock()*2)*.018*sc
+  local breath=math.sin(os.clock()*(m.Name=="Bear" and 1.6 or 2.4)+sc)
+  local bob=(math.sin(r.phase*2)*.066*gait+breath*.038*(1-gait)+rise)*sc
+  local recoil=math.clamp(1-(workspace:GetServerTimeNow()-(m:GetAttribute("HitAt") or -10))/.24,0,1)
+  local chest=CFrame.new(0,bob,recoil*.24*sc)*CFrame.Angles(rise*.3,twist,.035*math.cos(r.phase)*gait)
   for p,v in pairs(r.parts) do if not p.Parent then r.parts[p]=nil;continue end
-   local g=v.group;local off=CFrame.new(0,bob,0)
-   if g=="head" then local pivot=Vector3.new(0,2.6,-1.3)*sc;off*=CFrame.new(pivot)*CFrame.Angles(-strike*.48+math.sin(r.phase)*.035*gait,0,0)*CFrame.new(-pivot)
-   elseif g=="tail" then local pivot=Vector3.new(0,2,1.8)*sc;off*=CFrame.new(pivot)*CFrame.Angles(0,math.sin(os.clock()*2+r.phase*.3)*.22,0)*CFrame.new(-pivot)
+   local g=v.group;local off=chest
+   if g=="head" then local pivot=Vector3.new(0,2.6,-1.3)*sc;off*=CFrame.new(pivot)*CFrame.Angles(-strike*.48+math.sin(r.phase)*.06*gait+breath*.03,.11*math.sin(os.clock()*1.3)*(1-gait),recoil*.13)*CFrame.new(-pivot)
+   elseif g=="tail" then local pivot=Vector3.new(0,2,1.8)*sc;off*=CFrame.new(pivot)*CFrame.Angles(0,math.sin(os.clock()*2+r.phase*.3)*(m.Name=="Fox" and .42 or .2),0)*CFrame.new(-pivot)
    elseif g and g~="body" then
     local x,z=string.match(g,"([^:]+):([^:]+)")
     x=tonumber(x)
@@ -48,12 +61,12 @@ Run.RenderStepped:Connect(function(dt)
     if x and z then
      local pivot=Vector3.new(x*.72,1.8,z)*sc
      local phase=r.phase+(x*z>0 and math.pi or 0)
-     local swing=math.sin(phase)*.43*gait
-     local lift=math.max(0,math.cos(phase))*.14*gait*sc
+     local swing=math.sin(phase)*.56*gait
+     local lift=(math.max(0,math.cos(phase))*.29*gait+(z<0 and math.max(0,rise)*1.2 or 0))*sc
      -- Counter the body's forward travel around the hip, keeping grounded paws fixed.
      local brace=-math.asin(shift/1.62)
      local drop=1.62*(1-math.cos(brace))*sc
-     off*=CFrame.new(0,lift-drop,0)*CFrame.new(pivot)*CFrame.Angles(swing+brace,0,0)*CFrame.new(-pivot)
+     off=CFrame.new(0,lift-drop,0)*CFrame.new(pivot)*CFrame.Angles(swing+brace,0,0)*CFrame.new(-pivot)
     end
    end
    p.CFrame=base*off*v.cf

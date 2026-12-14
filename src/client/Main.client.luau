@@ -4,10 +4,19 @@ local remote=RS:WaitForChild('BeastboundCommand');local shared=RS:WaitForChild('
 local gui=Instance.new('ScreenGui');gui.Name='BeastboundHUD';gui.ResetOnSpawn=false;gui.Parent=P:WaitForChild('PlayerGui')
 local state,bond,selected,chosen,slot=nil,nil,nil,nil,1
 local function send(a,b) remote:FireServer(a,b) end
-local function style(o,color) o.BackgroundColor3=color or Color3.fromRGB(26,37,54);local c=Instance.new('UICorner');c.CornerRadius=UDim.new(0,9);c.Parent=o;local st=Instance.new('UIStroke');st.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;st.Color=Color3.fromRGB(12,18,29);st.Thickness=3;st.Parent=o end
+local function style(o,color) o.BackgroundColor3=color or Color3.fromRGB(16,30,46);local c=Instance.new('UICorner');c.CornerRadius=UDim.new(0,9);c.Parent=o;local st=Instance.new('UIStroke');st.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;st.Color=Color3.fromRGB(12,18,29);st.Thickness=1;st.Color=Color3.fromRGB(73,99,120);st.Parent=o
+ if o:IsA('TextButton') then
+  local grad=Instance.new('UIGradient',o)
+  grad.Color=ColorSequence.new(Color3.new(1,1,1),Color3.fromRGB(190,207,230));grad.Rotation=90
+  local function hover(over)
+   game:GetService('TweenService'):Create(st,TweenInfo.new(.15),{Transparency=over and 0 or .22,Thickness=over and 2 or 1}):Play()
+  end
+  o.MouseEnter:Connect(function() hover(true) end)
+  o.MouseLeave:Connect(function() hover(false) end)
+ end end
 local function frame(parent,size,pos,color) local f=Instance.new('Frame');f.Size=size;f.Position=pos;style(f,color);f.Parent=parent;return f end
 local function label(parent,t,size,pos) local l=Instance.new('TextLabel');l.Size=size;l.Position=pos;l.BackgroundTransparency=1;l.Text=t;l.TextColor3=Color3.new(1,1,1);l.Font=Enum.Font.GothamBold;l.TextScaled=true;l.TextWrapped=true;l.Parent=parent;return l end
-local function button(parent,t,size,pos,fn,color) local b=Instance.new('TextButton');b.Size=size;b.Position=pos;b.Text=t;b.TextColor3=Color3.new(1,1,1);b.Font=Enum.Font.GothamBold;b.TextScaled=true;b.TextWrapped=true;Instance.new('UITextSizeConstraint',b).MaxTextSize=18;style(b,color or Color3.fromRGB(61,91,135));b.Parent=parent;b.Activated:Connect(fn);return b end
+local function button(parent,t,size,pos,fn,color) local b=Instance.new('TextButton');b.Size=size;b.Position=pos;b.Text=t;b.TextColor3=Color3.new(1,1,1);b.Font=Enum.Font.GothamBold;b.TextScaled=true;b.TextWrapped=true;Instance.new('UITextSizeConstraint',b).MaxTextSize=18;style(b,color or Color3.fromRGB(37,62,84));b.Parent=parent;b.Activated:Connect(fn);return b end
 local function active() return state and state.creatures[state.active] end
 local function slots() local g=active();return g and (g.slots or {'Bolt','Burst','Mend','Rush'}) or {} end
 -- Companion HUD. Keep every displayed stat tied to the latest server snapshot.
@@ -70,7 +79,7 @@ local function updateHud(s,g)
  letter.Text=g and g.species:sub(1,1) or 'B'
  title.Text=g and (g.species..'   /   Lv. '..g.level) or 'BEASTBOUND'
  sub.Text=g and string.upper(g.element..'   •   '..(live and s.mode or 'Dismissed')) or 'FIRST COMPANION'
- hint.Text=g and 'Press T to summon your companion.' or 'Approach a beginner beast.\nPress B to tame, then time each hit.'
+ hint.Text=g and 'Press T to summon your companion.' or 'Approach a beginner beast.\nPress B to tame, then repeat the calls.'
  hint.Visible=not live
  health(live,s.hp,s.maxhp)
  stamina(live,s.energy,100)
@@ -201,10 +210,16 @@ end
 local commands={{'T Summon','Summon'},{'E Attack','Attack'},{'F Follow','Follow'},{'G Defend','Defend'},{'X Retreat','Retreat'},{'B Tame','Tame'}}
 for i,a in ipairs(commands) do button(bar,a[1],UDim2.new(.158,0,0,40),UDim2.new((i-1)/6+.004,0,0,65),function() send(a[2],a[2]=='Attack' and selected or nil) end) end
 local panel=frame(gui,UDim2.new(.88,0,.72,0),UDim2.new(.06,0,.13,0));panel.Visible=false
+panel.AnchorPoint=Vector2.new(.5,.5)
+panel.Position=UDim2.fromScale(.5,.5)
+panel.Size=UDim2.fromScale(.93,.88)
+Instance.new('UISizeConstraint',panel).MaxSize=Vector2.new(1030,665)
+edge(panel,gold)
+local panelScale=Instance.new('UIScale',panel)
 local content=Instance.new('Frame');content.BackgroundTransparency=1;content.Size=UDim2.new(1,-20,1,-60);content.Position=UDim2.fromOffset(10,50);content.Parent=panel
 local mode='Inventory';local rebuild
-button(panel,'Creatures',UDim2.new(.34,-10,0,36),UDim2.fromOffset(8,7),function() mode='Inventory';rebuild() end)
-button(panel,'Power tree',UDim2.new(.34,-10,0,36),UDim2.new(.34,6,0,7),function() mode='Tree';rebuild() end)
+local journalTab=button(panel,'CREATURES',UDim2.new(.34,-10,0,36),UDim2.fromOffset(8,7),function() mode='Inventory';rebuild() end)
+local treeTab=button(panel,'POWER TREE',UDim2.new(.34,-10,0,36),UDim2.new(.34,6,0,7),function() mode='Tree';rebuild() end)
 button(panel,'Close',UDim2.new(.23,-8,0,36),UDim2.new(.77,0,0,7),function() panel.Visible=false end)
 local branches={'Offense','Defense','Mobility','Elemental','Utility','Evolution'}
 local colors={Color3.fromRGB(184,65,57),Color3.fromRGB(55,112,185),Color3.fromRGB(174,133,43),Color3.fromRGB(135,74,190),Color3.fromRGB(46,142,92),Color3.fromRGB(193,99,45)}
@@ -329,6 +344,8 @@ local function animateJournal(dt)
  end
 end
 rebuild=function()
+ journalTab.BackgroundColor3=mode=='Inventory' and Color3.fromRGB(36,108,106) or ink
+ treeTab.BackgroundColor3=mode=='Tree' and Color3.fromRGB(36,108,106) or ink
  preview=nil
  if roster then rosterY=roster.CanvasPosition.Y;roster=nil end
  if lastTree then pan=lastTree.CanvasPosition;lastTree=nil end
@@ -363,6 +380,14 @@ rebuild=function()
  label(content,math.round(zoom*100)..'%',UDim2.fromOffset(52,24),UDim2.fromOffset(37,6))
  button(content,'+',UDim2.fromOffset(32,30),UDim2.fromOffset(92,3),function() resize(.25) end)
  -- Rows follow the binary prerequisites in Config, with one column per depth.
+ if content.AbsoluteSize.X>610 then
+  for i,branch in ipairs(branches) do
+   local shortcut=button(content,branch:sub(1,3):upper(),UDim2.new(.079,-4,0,29),UDim2.new((i-1)*.08,132,0,3),function()
+    scroll.CanvasPosition=Vector2.new(0,(i-1)*390*zoom)
+   end,colors[i]:Lerp(ink,.55))
+   shortcut:FindFirstChildOfClass('UITextSizeConstraint').MaxTextSize=11
+  end
+ end
  local rows={2.75,1.5,4,1,2.5,3.5,4.5,.5,1.5,2.5}
  local depths={0,1,1,2,2,2,2,3,3,3}
  local positions={}
@@ -396,25 +421,59 @@ rebuild=function()
    local tint=g.nodes[id] and colors[bi] or available and colors[bi]:Lerp(ink,.45) or ink
    local node=button(canvas,n.name,UDim2.fromOffset(120,48),UDim2.fromOffset(point.X-60,point.Y-24),
     function() chosen=id;rebuild() end,tint)
-   node.TextScaled=false
-   node.TextSize=14
+   node.Text=''
+   local glyph=Instance.new('Frame',node)
+   glyph.BackgroundTransparency=1
+   glyph.Position=UDim2.fromOffset(5,12)
+   glyph.Size=UDim2.fromOffset(24,24)
+   drawIcon(glyph,n.kind,available and gold or colors[bi]:Lerp(frost,.4))
+   field(node,n.name,.27,.07,.7,.86,available and Color3.new(1,1,1) or frost,13)
    node.TextColor3=available and Color3.new(1,1,1) or frost
    edge(node,chosen==id and gold or colors[bi])
    if chosen==id then node:FindFirstChildOfClass('UIStroke').Thickness=3 end
   end
  end
- local n=chosen and C.Nodes[chosen];label(content,'SKILL POINTS: '..g.points..'\n'..(n and (n.name..'\n'..n.kind..'\nEnergy '..n.cost..' | '..n.cd..'s\nRequires '..(n.requires and C.Nodes[n.requires].name or 'None')) or 'Select a power'),UDim2.fromScale(.26,.48),UDim2.fromScale(.74,0));if n then button(content,g.nodes[chosen] and 'Unlocked' or 'Learn · 1 SP',UDim2.fromScale(.25,.12),UDim2.fromScale(.74,.5),function() send('Skill',chosen) end);for i=1,4 do button(content,'Equip '..i,UDim2.fromScale(.12,.12),UDim2.fromScale(.74+(i-1)%2*.13,.65+math.floor((i-1)/2)*.14),function() send('Equip',{slot=i,id=chosen}) end) end end
+ local n=chosen and C.Nodes[chosen]
+ local sheet=frame(content,UDim2.fromScale(.255,.98),UDim2.fromScale(.743,.01),ink)
+ edge(sheet,gold:Lerp(ink,.6))
+ field(sheet,g.points..'   SKILL POINTS',.03,.04,.94,.065,gold,14)
+ if n then
+  local tile=frame(sheet,UDim2.fromOffset(44,44),UDim2.new(.5,-22,.13,0),ink)
+  edge(tile,gold)
+  local symbol=Instance.new('Frame',tile)
+  symbol.BackgroundTransparency=1;symbol.Position=UDim2.fromOffset(10,10)
+  drawIcon(symbol,n.kind,gold)
+  field(sheet,n.name,.03,.29,.94,.09,Color3.new(1,1,1),19)
+  field(sheet,string.upper(n.kind)..'   /   '..n.cd..'s\n'..n.cost..' energy   •   '..n.range..' studs',.04,.39,.92,.125,frost,13)
+  local can=g.nodes[chosen] or not n.requires or g.nodes[n.requires]
+  field(sheet,state.summoned and 'Dismiss to edit' or not can and 'Needs '..C.Nodes[n.requires].name or g.nodes[chosen] and 'Choose an ability slot' or 'Costs one point',.03,.535,.94,.095,gold,13)
+  local unlocked=g.nodes[chosen]
+  button(sheet,unlocked and 'Learned' or 'Learn',UDim2.fromScale(.86,.105),UDim2.fromScale(.07,.65),function()
+   if not state.summoned and can and not unlocked and g.points>0 then send('Skill',chosen) end
+  end,unlocked and Color3.fromRGB(27,97,86) or nil)
+  if unlocked then
+   for i=1,4 do
+    button(sheet,tostring(i),UDim2.fromScale(.19,.12),UDim2.fromScale(.06+(i-1)*.23,.81),function()
+     if not state.summoned then send('Equip',{slot=i,id=chosen}) end
+    end,slots()[i]==chosen and Color3.fromRGB(146,99,42) or nil)
+   end
+  end
+ else
+  field(sheet,'Choose a power',.08,.31,.84,.13,Color3.new(1,1,1),18)
+  field(sheet,'Follow a branch to unlock abilities. Equip up to four.',.09,.46,.82,.26,frost,14)
+ end
+
  end
 end
 local function toggle(m) if bond then return end;panel.Visible=not panel.Visible or mode~=m;mode=m; if panel.Visible then rebuild() end end
-button(gui,'I Journal',UDim2.fromOffset(95,36),UDim2.new(1,-210,0,15),function() toggle('Inventory') end);button(gui,'K Powers',UDim2.fromOffset(95,36),UDim2.new(1,-105,0,15),function() toggle('Tree') end)
+local journalButton=button(gui,'I Journal',UDim2.fromOffset(95,36),UDim2.new(1,-210,0,15),function() toggle('Inventory') end);local powersButton=button(gui,'K Powers',UDim2.fromOffset(95,36),UDim2.new(1,-105,0,15),function() toggle('Tree') end)
 local scale=Instance.new('UIScale',hud)
 local function layout()
  local size=gui.AbsoluteSize
  scale.Scale=math.clamp(math.min((size.X-24)/316,size.Y/420),.65,1)
  local narrow=size.X<565
  for _,obj in gui:GetChildren() do
-  if obj:IsA('TextButton') then
+  if obj:IsA('TextButton') and obj.Name~='Trail' then
    local journal=obj.Text=='I Journal'
    obj.Position=UDim2.new(1,journal and -210 or -105,0,narrow and math.ceil(118*scale.Scale)+20 or 15)
   end
@@ -425,13 +484,177 @@ gui:GetPropertyChangedSignal('AbsoluteSize'):Connect(layout)
 layout()
 panel:GetPropertyChangedSignal('Visible'):Connect(function()
  if not panel.Visible then inspected=nil;preview=nil end
+ if panel.Visible then
+  panelScale.Scale=.94
+  game:GetService('TweenService'):Create(panelScale,TweenInfo.new(.2,Enum.EasingStyle.Quart,Enum.EasingDirection.Out),{Scale=1}):Play()
+ end
  hud.Visible=not panel.Visible
  bar.Visible=not panel.Visible
  notice.Visible=not panel.Visible
 end)
-local challenge=frame(gui,UDim2.new(.55,0,0,170),UDim2.new(.225,0,.32,0));challenge.Visible=false;local bondText=label(challenge,'',UDim2.new(1,0,0,55),UDim2.new());local track=frame(challenge,UDim2.new(.9,0,0,22),UDim2.new(.05,0,0,65));local zone=frame(track,UDim2.fromScale(.3,1),UDim2.new(),Color3.fromRGB(68,190,100));local marker=frame(track,UDim2.new(0,5,1,8),UDim2.new(),Color3.new(1,1,1));button(challenge,'BOND · SPACE',UDim2.new(.7,0,0,50),UDim2.new(.15,0,0,105),function() send('BondHit') end)
-local signature='';remote.OnClientEvent:Connect(function(kind,s) if kind=='Bond' then panel.Visible=false;bond=s;challenge.Visible=true;zone.Size=UDim2.fromScale(s.width*2,1);zone.Position=UDim2.fromScale(s.center-s.width,0);bondText.Text='Trust '..s.trust..' / '..(s.difficulty+2)..'  |  Stress '..s.stress..' / 3';return elseif kind=='BondEnd' then bond=nil;challenge.Visible=false;notify(s);return elseif kind~='State' then return end;if state and state.active~=s.active then inspected=nil end;state=s;local g=active();updateHud(s,g);if s.message then notify(s.message) end;local sig=g and (tostring(s.active)..':'..#s.creatures..':'..g.points..':'..g.level..':'..g.xp..':'..tostring(s.summoned)..':'..tostring((s.lockUntil or 0)>workspace:GetServerTimeNow())..':'..table.concat(slots(),',')) or 'empty';if sig~=signature then signature=sig;if panel.Visible then rebuild() end elseif preview and g and (not inspected or inspected==s.active) and preview.mastery~=(g.mastery or 0) then preview.mastery=g.mastery or 0;preview.info.Text=string.format('%d skill points     •     %d mastery',g.points,preview.mastery) end end)
-local mouse=P:GetMouse();mouse.Button1Down:Connect(function() local m=mouse.Target and mouse.Target:FindFirstAncestorOfClass('Model');if m and m:GetAttribute('WildIndex') then selected=m:GetAttribute('WildIndex');notify('Target: '..m.Name) end end)
-Input.InputBegan:Connect(function(i,processed) if processed then return end;local k=i.KeyCode.Name;if bond and k=='Space' then send('BondHit');return end;if k=='I' then toggle('Inventory');return elseif k=='K' then toggle('Tree');return end;local map={T=1,E=2,F=3,G=4,X=5,B=6};if map[k] then local a=commands[map[k]];send(a[2],a[2]=='Attack' and selected or nil) end;local index=({One=1,Two=2,Three=3,Four=4})[k];if index and slots()[index] then send('Power',slots()[index]) end end)
-Run.RenderStepped:Connect(function(dt) animateJournal(dt or 0);local now=workspace:GetServerTimeNow();if bond then local phase=(math.max(0,now-bond.start)*(.65+bond.difficulty*.16))%2;marker.Position=UDim2.fromScale(1-math.abs(phase-1),0) end;updateSlots(now) end)
+local challenge=frame(gui,UDim2.fromScale(.89,.57),UDim2.fromScale(.5,.51),ink)
+challenge.Name='BondTrial'
+challenge.AnchorPoint=Vector2.new(.5,.5)
+Instance.new('UISizeConstraint',challenge).MaxSize=Vector2.new(520,300)
+edge(challenge,gold)
+challenge.Visible=false
+local trialTitle=field(challenge,'',.04,.055,.92,.085,gold,15)
+local cue=field(challenge,'',.04,.17,.92,.16,Color3.new(1,1,1),29)
+local guide=field(challenge,'',.03,.35,.94,.08,frost,14)
+local track=frame(challenge,UDim2.fromScale(.88,.02),UDim2.fromScale(.06,.48),ink)
+local timer=Instance.new('Frame',track)
+timer.BorderSizePixel=0
+timer.BackgroundColor3=gold
+local actions={'Soothe','Feed','Approach'}
+local tints={Color3.fromRGB(112,209,250),Color3.fromRGB(123,226,162),gold}
+local keys={}
+local cueSound=Instance.new('BindableEvent',gui)
+cueSound.Name='LocalCue'
+local function answer(i)
+ if not bond or not bond.ready or bond.waiting then return end
+ bond.waiting=workspace:GetServerTimeNow()
+ send('Respond',{action=i,step=bond.step,token=bond.token})
+end
+for i,name in ipairs(actions) do
+ keys[i]=button(challenge,i..'   '..name,UDim2.fromScale(.28,.19),UDim2.fromScale(.05+(i-1)*.31,.56),function() answer(i) end,ink)
+ edge(keys[i],tints[i])
+end
+button(challenge,'Release  /  B',UDim2.fromScale(.36,.128),UDim2.fromScale(.32,.815),function() send('CancelBond') end)
+local function showBond(data)
+ panel.Visible=false
+ bond=data
+ bond.step=1
+ hud.Visible=false
+ bar.Visible=false
+ notice.Visible=false
+ challenge.Visible=true
+ trialTitle.Text=string.upper(data.species)..'    /    TRUST '..data.round..' OF 3    /    STRESS '..data.stress..' OF 2'
+end
+local function trial(now)
+ local q=bond
+ local index=math.floor((now-q.start)/q.beat)+1
+ local count=#q.pattern
+ q.ready=index>count and now<q.deadline
+ if q.waiting and now-q.waiting>.65 then q.waiting=nil end
+ local activeCue=index>=1 and index<=count and ((now-q.start)%q.beat)<q.beat*.8 and q.pattern[index]
+ if activeCue and q.played~=index then q.played=index;cueSound:Fire(activeCue) end
+ cue.TextColor3=activeCue and tints[activeCue] or Color3.new(1,1,1)
+ if index<1 then cue.Text=q.result;guide.Text='Memorize the calls. Repeat them in order.'
+ elseif index<=count then
+  cue.Text=activeCue and actions[activeCue] or '·'
+  guide.Text='WATCH     '..index..'  /  '..count
+ else
+  cue.Text='Your turn'
+  guide.Text='Repeat the pattern     '..(q.step-1)..'  /  '..count
+ end
+ for i,key in ipairs(keys) do
+  key.BackgroundColor3=i==activeCue and tints[i] or q.ready and ink:Lerp(tints[i],.24) or ink
+  key.TextColor3=i==activeCue and ink or tints[i]
+ end
+ local open=q.start+q.beat*count
+ timer.Size=UDim2.fromScale(math.clamp((q.deadline-now)/(q.deadline-open),0,1),1)
+end
+local function menus()
+ local show=not challenge.Visible and not panel.Visible
+ journalButton.Visible=show
+ powersButton.Visible=show
+ if not show then hud.Visible=false;bar.Visible=false;notice.Visible=false end
+end
+panel:GetPropertyChangedSignal('Visible'):Connect(menus)
+challenge:GetPropertyChangedSignal('Visible'):Connect(menus)
+local finder=button(gui,'',UDim2.new(.8,0,0,52),UDim2.new(.5,0,1,-24),function() send('Tame') end,ink)
+finder.Name='Trail'
+finder.AnchorPoint=Vector2.new(.5,1)
+Instance.new('UISizeConstraint',finder).MaxSize=Vector2.new(435,52)
+edge(finder,gold)
+finder.Visible=false
+local lastScan=0
+local function trail(now)
+ if now-lastScan<.16 then return end
+ lastScan=now
+ local empty=state and not active() and not panel.Visible and not bond
+ finder.Visible=empty==true
+ if empty then
+  bar.Visible=false
+  local root=P.Character and P.Character:FindFirstChild('HumanoidRootPart')
+  local world=workspace:FindFirstChild('BeastboundRuntime')
+  local camera=workspace.CurrentCamera
+  if not root or not world or not camera then return end
+  local best,beast=math.huge,nil
+  for _,m in world:GetChildren() do
+   local index=m:GetAttribute('WildIndex')
+   if index and index<=7 and m.PrimaryPart then
+    local d=(root.Position-m.PrimaryPart.Position).Magnitude
+    if d<best then best=d;beast=m end
+   end
+  end
+  if beast then
+   local relative=camera.CFrame:PointToObjectSpace(beast.PrimaryPart.Position)
+   local direction=math.abs(relative.X)>math.abs(relative.Z)*.6 and (relative.X>0 and 'RIGHT' or 'LEFT') or relative.Z>0 and 'BEHIND' or 'AHEAD'
+   finder.Text=best<=12 and ('B    /    Bond with '..beast.Name) or ('Wild '..beast.Name..'     •     '..math.floor(best)..' studs     /     '..direction)
+   finder.TextColor3=best<=12 and gold or frost
+  else finder.Text='Search the outskirts of Oakheart' end
+ elseif not panel.Visible and not bond then bar.Visible=true end
+end
+local warning=frame(gui,UDim2.new(.58,0,0,48),UDim2.fromScale(.5,.035),Color3.fromRGB(68,26,34))
+warning.AnchorPoint=Vector2.new(.5,0)
+Instance.new('UISizeConstraint',warning).MaxSize=Vector2.new(360,48)
+edge(warning,Color3.fromRGB(255,123,87))
+local warnText=field(warning,'',.025,.1,.95,.72,Color3.fromRGB(255,226,194),15)
+local countdown=Instance.new('Frame',warning)
+countdown.BorderSizePixel=0
+countdown.BackgroundColor3=Color3.fromRGB(255,108,80)
+warning.Visible=false
+local threat
+local function warnPlayer(data)
+ threat=data
+ data.start=workspace:GetServerTimeNow()
+ warning.Visible=true
+ warnText.Text=string.upper(data.name)..'    /    X  RETREAT'
+ local disc=Instance.new('Part')
+ disc.Name='DangerZone'
+ disc.Shape=Enum.PartType.Cylinder
+ disc.Anchored=true
+ disc.CanTouch=false
+ disc.CanQuery=false
+ disc.CanCollide=false
+ disc.CastShadow=false
+ disc.Material=Enum.Material.Neon
+ disc.Color=Color3.fromRGB(255,65,33)
+ disc.Transparency=.73
+ disc.Size=Vector3.new(.08,data.radius*2,data.radius*2)
+ disc.CFrame=CFrame.new(data.center+Vector3.yAxis*.16)*CFrame.Angles(0,0,math.pi/2)
+ disc.Parent=workspace
+ local duration=math.max(.05,data.at-data.start)
+ game:GetService('TweenService'):Create(disc,TweenInfo.new(duration),{Transparency=.41}):Play()
+ game:GetService('Debris'):AddItem(disc,duration)
+end
+
+local signature=''
+remote.OnClientEvent:Connect(function(kind,s)
+ if kind=='Bond' then showBond(s);return
+ elseif kind=='Step' then
+  if bond and s.token==bond.token then bond.step=s.step;bond.waiting=nil end
+  return
+ elseif kind=='BondEnd' then
+  bond=nil;challenge.Visible=false;notice.Visible=true;bar.Visible=true;hud.Visible=true;notify(s);return
+ elseif kind=='Warning' then warnPlayer(s);return
+ elseif kind=='SkillCue' then notify(s.species..'   /   '..s.text);return
+ elseif kind~='State' then return end
+ if state and state.active~=s.active then inspected=nil end;state=s;local g=active();updateHud(s,g);if s.message then notify(s.message) end;local sig=g and (tostring(s.active)..':'..#s.creatures..':'..g.points..':'..g.level..':'..g.xp..':'..tostring(s.summoned)..':'..tostring((s.lockUntil or 0)>workspace:GetServerTimeNow())..':'..table.concat(slots(),',')) or 'empty';if sig~=signature then signature=sig;if panel.Visible then rebuild() end elseif preview and g and (not inspected or inspected==s.active) and preview.mastery~=(g.mastery or 0) then preview.mastery=g.mastery or 0;preview.info.Text=string.format('%d skill points     •     %d mastery',g.points,preview.mastery) end end)
+local mouse=P:GetMouse();mouse.Button1Down:Connect(function() if bond or panel.Visible then return end;local m=mouse.Target and mouse.Target:FindFirstAncestorOfClass('Model');if m and m:GetAttribute('WildIndex') then selected=m:GetAttribute('WildIndex');notify('Target: '..m.Name) end end)
+Input.InputBegan:Connect(function(i,processed) if processed then return end;local k=i.KeyCode.Name;if bond then
+  if k=='B' then send('CancelBond') end
+  local i=({One=1,Two=2,Three=3})[k]
+  if i then answer(i) end
+  return
+ end;if k=='I' then toggle('Inventory');return elseif k=='K' then toggle('Tree');return end;local map={T=1,E=2,F=3,G=4,X=5,B=6};if map[k] then local a=commands[map[k]];send(a[2],a[2]=='Attack' and selected or nil) end;local index=({One=1,Two=2,Three=3,Four=4})[k];if index and slots()[index] then send('Power',slots()[index]) end end)
+Run.RenderStepped:Connect(function(dt) animateJournal(dt or 0);local now=workspace:GetServerTimeNow();trail(now);if bond then trial(now) end
+ if threat then
+  local left=threat.at-now
+  countdown.Size=UDim2.new(math.clamp(left/math.max(.01,threat.at-threat.start),0,1),0,0,3)
+  countdown.Position=UDim2.new(0,0,1,-4)
+  if left<=0 then threat=nil;warning.Visible=false end
+ end
+ updateSlots(now) end)
 send('Sync');task.delay(3,function() send('Sync') end)
