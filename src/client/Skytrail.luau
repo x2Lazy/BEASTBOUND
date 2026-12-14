@@ -54,6 +54,7 @@ function Sky.inspect(vp,rig,cam)
  button(vp,"−",.89,.52,.09,.27,"209FFF",function() dist=math.min(22,dist+2);aim() end)
 end
 local function emblem(p,id)
+ if require(script.Parent.ForgeIcons)(p,id) then return end
  local vp=Instance.new("ViewportFrame",p);vp.BackgroundTransparency=1;vp.Size=U(.94,.41);vp.Position=U(.03,.25)
  vp.Ambient=H("C8DCF8");vp.LightColor=H("FFECCE")
  local camera=Instance.new("Camera",vp);camera.CFrame=CFrame.lookAt(V.new(1.3,1.3,6),V.zero);camera.FieldOfView=43;vp.CurrentCamera=camera
@@ -112,9 +113,13 @@ function Sky.start(gui,remote)
  end)
  welcome.Destroying:Connect(function() spin:Disconnect() end)
  enter(welcome)
+ local shade=Instance.new("Frame",screen)
+ shade.Size=U(1,1);shade.BackgroundColor3=H("091534");shade.BackgroundTransparency=.33
+ shade.Visible=false;shade.Active=true
  local pack=card(screen,"Pack",.085,.115,.83,.77,"244D9C");pack.Visible=false
  title(pack,"COMPANION PACK",.045,.04,.7,.105,"FFDE53")
  local sub=title(pack,"",.055,.158,.85,.075)
+ pack:GetPropertyChangedSignal("Visible"):Connect(function() shade.Visible=pack.Visible end)
  local function close() pack.Visible=false;gui:SetAttribute("Pack",false) end
  button(pack,"×",.885,.036,.075,.115,"FE575A",close)
  local open=button(gui,"Pack",.867,.362,.115,.06,"AB55FA",function()
@@ -143,7 +148,9 @@ function Sky.start(gui,remote)
   local count=0
   for _ in pairs(s.seals or {}) do count+=1 end
   sub.Text=current and (current.species.."   •   Cosmetic charms   •   "..count.." / 7 seals") or "Bond a companion to equip charms."
-  for i,v in ipairs(labels) do v.Text=(not current or count<({0,3,7})[i]) and "LOCKED" or current.charm==ids[i] and "REMOVE" or "EQUIP" end
+  for i,v in ipairs(labels) do v.Text=(not current or count<({0,3,7})[i]) and "LOCKED" or current.charm==ids[i] and "REMOVE" or "EQUIP"
+   v.Parent.BackgroundColor3=H(v.Text=="LOCKED" and "66708C" or v.Text=="REMOVE" and "E55E47" or "28C88E")
+  end
  end)
  local function visibility() open.Parent.Visible=not gui:GetAttribute("InMenu") and not gui:GetAttribute("Bonding") and not gui:GetAttribute("Talking") end
  for _,key in {"InMenu","Bonding","Talking"} do gui:GetAttributeChangedSignal(key):Connect(visibility) end
