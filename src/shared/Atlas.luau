@@ -10,6 +10,15 @@ A.zones={
  {name="The Wildlands",short="Wildlands",x=490,z=28,level="30 – 45",music=1845205138,amb=9112777914,color=0x97763C},
  {name="Battleground",short="Arena",x=400,z=400,level="Arena",music=1837301451,amb=9119562843,color=0x985857},
 }
+A.camps={
+ {name="Lantern Green",x=-39,z=88,tint="E3A154",family="Hare",hunter="Wolf"},
+ {name="Briar Rest",x=-312,z=74,tint="9FC65A",family="Stag",hunter="Lynx"},
+ {name="Mothlight",x=-395,z=-254,tint="68E2C5",family="Fawn",hunter="Glimmerdrake"},
+ {name="Cloudbreak",x=360,z=-248,tint="92CCFA",family="Ibex",hunter="Puma"},
+ {name="Ochre Well",x=-223,z=294,tint="F59F62",family="Gecko",hunter="Caiman"},
+ {name="Ambergrass",x=438,z=94,tint="F5CB57",family="Gazelle",hunter="Hyena"},
+ {name="Cinder Watch",x=500,z=405,tint="DD738A",family="RedPanda",hunter="Direhound"},
+}
 A.bridges={-300,0,400}
 A.caves={{-494,-202},{532,-440},{-433,438}}
 function A.region(x,z)
@@ -52,6 +61,9 @@ function A.sample(x,z)
    local d=distance(x,z,zone.x,zone.z)
    h*=smooth((d-radius)/50)
   end
+ end
+ for _,camp in ipairs(A.camps) do
+  h*=smooth((distance(x,z,camp.x,camp.z)-38)/38)
  end
  for _,c in ipairs(A.caves) do
   local d=distance(x,z,c[1],c[2])

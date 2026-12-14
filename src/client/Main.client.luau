@@ -306,7 +306,7 @@ local function drawJournal()
  Instance.new('UICorner',fill)
  preview.mastery=g.mastery or 0
  preview.info=field(page,string.format('%d skill points     •     %d mastery',g.points,g.mastery or 0),.03,.66,.94,.062,gold,16)
- field(page,g.genes.rarity..(g.genes.mutation and '  •  Mutant' or '')..'   /   '..math.round(g.genes.size*100)..'% size    •    Seed '..g.seed,.04,.74,.92,.048,frost,12)
+ field(page,(g.moonlit and 'Moonlit  •  ' or '')..g.genes.rarity..(g.genes.mutation and '  •  Mutant' or '')..'   /   '..math.round(g.genes.size*100)..'% size    •    Seed '..g.seed,.04,.74,.92,.048,frost,12)
  local action=button(page,'',UDim2.fromScale(.86,.128),UDim2.fromScale(.07,.835),function()
   if isActive then mode='Tree';rebuild()
   elseif state.summoned then panel.Visible=false;notify('Dismiss your companion before switching.')
@@ -773,9 +773,9 @@ local function warnPlayer(data)
  game:GetService('Debris'):AddItem(disc,duration)
 end
 
-local conversation=frame(gui,UDim2.fromScale(.82,.32),UDim2.fromScale(.5,.79),ink)
+local conversation=frame(gui,UDim2.fromScale(.88,.35),UDim2.fromScale(.5,.79),ink)
 conversation.Name='RangerPanel';conversation.AnchorPoint=Vector2.new(.5,.5)
-Instance.new('UISizeConstraint',conversation).MaxSize=Vector2.new(620,215)
+Instance.new('UISizeConstraint',conversation).MaxSize=Vector2.new(720,240)
 conversation.Visible=false;edge(conversation,gold)
 local function closeTalk()
  conversation.Visible=false;gui:SetAttribute('Talking',false);bar.Visible=not bond
@@ -785,19 +785,32 @@ local function ranger(kind,data)
  panel.Visible=false;conversation.Visible=true;gui:SetAttribute('Talking',true);bar.Visible=false
  for _,v in ipairs(conversation:GetChildren()) do if v:IsA('GuiObject') then v:Destroy() end end
  local duel=kind=='Practice'
- field(conversation,duel and ('ROUND '..data.round..'    /    '..data.mine..'   '..data.hp..' HP      vs      '..data.pet..'   '..data.rival..' HP') or data.name..'    /    FIELD RANGER',.035,.04,.93,.18,gold,18)
+ field(conversation,duel and ('ROUND '..data.round..'    /    '..data.mine..'   '..data.hp..' HP      vs      '..data.pet..'   '..data.rival..' HP') or data.name..'   /   '..string.upper(data.kind)..'     •     '..data.standing..'   '..data.trust..'    /    REP '..data.rep,.035,.04,.93,.18,gold,18)
  field(conversation,data.text,.04,.23,.92,.16,frost,16)
- field(conversation,duel and (data.name..' prepares '..data.move..'   •   Strike beats Feint, Feint beats Guard, Guard beats Strike') or (data.pet and 'Traveling with '..data.pet or 'Searching for a partner'),.04,.41,.92,.21,Color3.new(1,1,1),15)
- local actions=duel and {'Strike','Guard','Feint','Leave'} or data.pet and {'Duel','Hint','Release','Leave'} or {'Hint','Leave'}
+ field(conversation,duel and (data.name..' prepares '..data.move..'   •   Strike beats Feint, Feint beats Guard, Guard beats Strike') or (data.pet and data.pet..'    •    Training '..data.rank..' / 20    •    Friendly duel available' or 'Scouting for a new partner'),.04,.41,.92,.21,Color3.new(1,1,1),15)
+ local actions=duel and {'Strike','Guard','Feint','Leave'} or data.pet and {'Quest','Duel','Hint','Release','Leave'} or {'Quest','Hint','Leave'}
  for i,a in ipairs(actions) do
-  button(conversation,a=='Release' and 'Set free' or a,UDim2.fromScale(.94/#actions-.012,.235),UDim2.fromScale(.036+(i-1)*.94/#actions,.675),function()
+  button(conversation,a=='Quest' and data.quest or a=='Release' and 'Set free' or a,UDim2.fromScale(.94/#actions-.012,.235),UDim2.fromScale(.036+(i-1)*.94/#actions,.675),function()
    send('Ranger',{action=a,id=data.id,round=data.round})
    if a=='Leave' and not duel then closeTalk() end
   end,i==1 and Color3.fromRGB(30,115,104) or nil)
  end
 end
-local signature=
+local tracking=frame(gui,UDim2.fromOffset(287,69),UDim2.fromOffset(15,142),ink)
+tracking.Name="FieldAssignment";tracking.Visible=false;edge(tracking,gold)
+local jobTitle=field(tracking,'',.04,.07,.92,.27,gold,13)
+local jobBody=field(tracking,'',.04,.37,.92,.55,frost,14)
+local taskActive=false
+local signature=''
 remote.OnClientEvent:Connect(function(kind,s)
+ if kind=='FieldTask' then
+  taskActive=s and true or false
+  if s then
+   jobTitle.Text=string.upper(s.name)..'    /    '..(s.ready and 'RETURN' or string.upper(s.kind))
+   jobBody.Text=s.ready and 'Find '..s.name..' and choose Collect. Open M for the trail.' or s.text
+  end
+  return
+ end
  if kind=='Ranger' or kind=='Practice' or kind=='PracticeEnd' then ranger(kind,s);return end
  if kind=='Bond' then closeTalk();showBond(s);return
  elseif kind=='Step' then
@@ -816,7 +829,9 @@ Input.InputBegan:Connect(function(i,processed) if processed or conversation.Visi
   if i then answer(i) end
   return
  end;if k=='J' then toggle('Guide');return elseif k=='I' then toggle('Inventory');return elseif k=='K' then toggle('Tree');return end;local map={T=1,E=2,F=3,G=4,X=5,B=6};if map[k] then local a=commands[map[k]];send(a[2],a[2]=='Attack' and selected or nil) end;local index=({One=1,Two=2,Three=3,Four=4})[k];if index and slots()[index] then send('Power',slots()[index]) end end)
-Run.RenderStepped:Connect(function(dt) animateJournal(dt or 0);local now=workspace:GetServerTimeNow();trail(now);if bond then trial(now) end
+Run.RenderStepped:Connect(function(dt)
+ tracking.Visible=taskActive and not panel.Visible and not conversation.Visible and not bond and not threat
+ animateJournal(dt or 0);local now=workspace:GetServerTimeNow();trail(now);if bond then trial(now) end
  if threat then
   local left=threat.at-now
   countdown.Size=UDim2.new(math.clamp(left/math.max(.01,threat.at-threat.start),0,1),0,0,3)

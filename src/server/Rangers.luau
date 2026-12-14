@@ -1,8 +1,8 @@
 -- The server owns each ranger and transfers the individual animal between
 -- the public wild index and a single trainer. No replacement pets are spawned.
 local Rangers={}
-local names={"Mira","Rowan","Kit","Sage","Lio","Bryn","Nia","Sol","Ash","Vale"}
-local colors={"37B69D","CE663F","A080CE","629F49","49A6D9","7082DE","E4B451","8DC156","D44D65","EA8546"}
+local names={"Mira","Rowan","Kit","Sage","Lio","Bryn","Nia","Sol","Ash","Vale","Ivy","Orin","Pax","Tess","Fin"}
+local colors={"37B69D","CE663F","A080CE","629F49","49A6D9","7082DE","E4B451","8DC156","D44D65","EA8546","93C96D","7E93CF","CC9090","F9BF53","67D8C5"}
 local hints={
  "Listen for three calls. Echo them in order with 1, 2 and 3.",
  "Try B near a level 1–3 beast with your partner dismissed.",
@@ -75,7 +75,7 @@ local function say(n,words,now)
  n.words=words;n.untilTime=now+3.4
 end
 local function available(ctx,w,now)
- if not w or ctx.wild[w.index]~=w or w.boss or w.enemy or w.bondOwner or w.chasing or w.hp<w.max
+ if not w or w.role or w.threat or ctx.wild[w.index]~=w or w.boss or w.enemy or w.bondOwner or w.chasing or w.hp<w.max
   or (w.calmUntil or 0)>now or w.g.temper>1 then return false end
  for _,s in pairs(ctx.states) do if s.target==w then return false end end
  return true
@@ -83,6 +83,7 @@ end
 function Rangers.start(ctx)
  local api,people={},{}
  local rng=Random.new()
+ local guild
  local function walk(r,goal,dt,speed,face)
   r.pace=speed;r.face=face
   ctx.move(r,ctx.route(r,goal),dt,face~=nil)
@@ -90,24 +91,28 @@ function Rangers.start(ctx)
  local function drop(n,now)
   local w=n.pet
   if not w then return end
-  n.pet=nil;n.seek=now+17;n.target=nil;n.goal=nil
+  w.model:SetAttribute("Training",nil)
+  n.pet=n.reserve;n.reserve=nil;n.freeAt=now+55;n.seek=now+17;n.target=nil;n.goal=nil
   w.trainer=nil;w.pace=nil;w.home=w.position;w.wanderGoal=nil;w.pause=now+2
   w.model:SetAttribute("Trainer",nil);w.model:SetAttribute("WildIndex",w.index)
-  w.root.WildHealth.Enabled=true;ctx.refresh(w);ctx.wild[w.index]=w
+  w.model:SetAttribute("Activity","Roaming");w.root.WildHealth.Enabled=true;ctx.refresh(w);ctx.wild[w.index]=w
   say(n,"Off you go, "..w.g.species.."!",now)
   ctx.fx(w.position+Vector3.yAxis,ctx.config.Colors[w.g.element],2)
  end
  local function adopt(n,w,now)
   if not available(ctx,w,now) then return end
-  ctx.wild[w.index]=nil;w.trainer=n;n.pet=w;n.target=nil;n.goal=nil
+  ctx.wild[w.index]=nil;w.trainer=n;w.reserved=nil;w.activity=nil
+  w.model:SetAttribute("Activity","Traveling");w.model:SetAttribute("Training",n.training)
+  if n.pet then n.reserve=n.pet end
+  n.pet=w;n.seek=now+24;n.target=nil;n.goal=nil
   w.model:SetAttribute("WildIndex",nil);w.model:SetAttribute("Trainer",n.model.Name)
   w.root.WildHealth.Enabled=false
   n.freeAt=now+rng:NextInteger(64,108)
   say(n,"We did it! Come on, "..w.g.species..".",now)
   ctx.fx(w.position+Vector3.yAxis,ctx.config.Colors[w.g.element],3)
  end
- local function talk(n,p,words)
-  ctx.remote:FireClient(p,"Ranger",{id=n.id,name=n.model.Name,pet=n.pet and n.pet.g.species,text=words})
+ local function talk(n,p,words,action)
+  guild.dialog(n,p,words,action)
  end
  local function show(d,words)
   ctx.remote:FireClient(d.p,"Practice",{id=d.n.id,name=d.n.model.Name,pet=d.n.pet.g.species,
@@ -128,7 +133,7 @@ function Rangers.start(ctx)
   local win=action==counter[d.move]
   local draw=action==d.move
   local function damage(r) return 20+math.min(12,math.floor(ctx.config.Species[r.g.species].damage*.5+r.g.level*.12)) end
-  d.hp=math.max(0,d.hp-(draw and 8 or win and 0 or damage(b)))
+  d.hp=math.max(0,d.hp-(draw and 8 or win and 0 or damage(b)+math.floor(d.n.training/3)))
   d.rival=math.max(0,d.rival-(draw and 8 or win and damage(a) or 0))
   ctx.animate(a,now,.3,action=="Guard" and "Cast" or "Bite")
   ctx.animate(b,now,.3,d.move=="Guard" and "Cast" or "Bite")
@@ -136,6 +141,7 @@ function Rangers.start(ctx)
   if win or draw then b.model:SetAttribute("HitAt",now+.3) end
   local result=draw and "Clash! Both lose 8." or win and action.." beats "..d.move.."!" or d.move.." beats "..action.."."
   if d.hp<=0 or d.rival<=0 then
+   guild.record(d)
    api.finish(d,d.hp==d.rival and "A draw! Good match." or d.hp>0 and "You won! Well played." or "I won this time. Rematch?")
    return
   end
@@ -153,8 +159,12 @@ function Rangers.start(ctx)
   if n.duel or (root.Position-n.position).Magnitude>14 or (n.panic or 0)>now then
    ctx.remote:FireClient(p,"PracticeEnd","Catch up with "..n.model.Name.." when it's safe.") return
   end
-  n.chat=now+9;n.visitor=p
+  if n.practice then
+   local match=n.practice;match.a.practice=nil;match.b.practice=nil
+  end
+  n.chat=now+20;n.visitor=p
   if arg.action=="Leave" then n.chat=0;return end
+  if arg.action=="Quest" then talk(n,p,"","Quest");return end
   if arg.action=="Release" and n.pet then
    drop(n,now);talk(n,p,"Time to let that one roam. Maybe you two will bond.") return
   end
@@ -169,13 +179,13 @@ function Rangers.start(ctx)
    n.duel=d;s.duel=d;n.prompt.Enabled=false
    show(d,"Practice only. No injuries or lost energy.") return
   end
-  talk(n,p,arg.action=="Hint" and hints[n.id] or n.pet and "Want to spar with my "..n.pet.g.species.."? Just a friendly match." or
-   n.target and "Quiet now. I'm trying to earn this "..n.target.g.species.."'s trust." or "I'm scouting for a new partner. Need a field tip?")
+  talk(n,p,arg.action=="Hint" and hints[(n.id-1)%#hints+1] or n.pet and "Want to spar with my "..n.pet.g.species.."? Just a friendly match." or
+   n.target and "Quiet now. I'm trying to earn this "..n.target.g.species.."'s trust." or "I'm scouting for a new partner. Need a field tip?",arg.action)
  end
  for i=1,#names do
   local w=ctx.wild[68+i]
   local pos=ctx.ground(w.home+Vector3.new(-4,0,1))
-  if i==10 then pos=ctx.ground(ctx.wild[68].home+Vector3.xAxis*6) end
+
   local n=actor(ctx,i,pos)
   people[i]=n
   n.prompt.Triggered:Connect(function(p)
@@ -185,6 +195,8 @@ function Rangers.start(ctx)
    s.talkAt=now;api.command(p,s,root,{id=i,action="Talk"},now)
   end)
  end
+ guild=require(script.Parent.Guild).start(ctx,people,say,walk)
+ api.status=guild.status
  local function alarm(n,w,now)
   if n.duel then return end
   if now>(n.panic or 0) then
@@ -198,7 +210,9 @@ function Rangers.start(ctx)
   n.panic=now+2.3;n.danger=w;n.chat=0;n.target=nil;n.trust=nil;n.goal=nil
  end
  function api.react(w,dt,now)
-  if now<(w.calmUntil or 0) then w.chasing=nil;return false end
+  if now<(w.calmUntil or 0) or w.activity=="Sleeping" or w.activity=="Hunting" or w.activity=="Flanking" then
+   w.chasing=nil;w.model:SetAttribute("Pursuit",nil);return false
+  end
   local radius=ctx.config.Bestiary.radius(w.g)
   if w.chasing then
    local n=w.chasing
@@ -272,7 +286,8 @@ function Rangers.start(ctx)
    end
    n.chat=0
   end
-  if n.pet and now>n.freeAt then drop(n,now) end
+  if n.pet and now>n.freeAt and not n.practice then drop(n,now) end
+  if guild.routine(n,dt,now) then return end
   if now>(n.notice or 0) then
    n.notice=now+1
    for p in pairs(ctx.states) do
@@ -297,13 +312,13 @@ function Rangers.start(ctx)
    n.mood=now<(n.wave or 0) and "Waving" or "Resting"
    walk(n,n.position,dt,5,n.facing);return
   end
-  if not n.pet and now>=n.seek then
-   if not available(ctx,n.target,now) then
+  if not n.reserve and now>=n.seek then
+   if not available(ctx,n.target,now) or (n.target.reserved and n.target.reserved~=n) then
     n.target=nil;n.trust=nil
     local best=62
     for _,w in pairs(ctx.wild) do
      local dist=(n.position-w.position).Magnitude
-     if dist<best and available(ctx,w,now) and (w.position-n.home).Magnitude<70 then n.target=w;best=dist end
+     if dist<best and (not w.reserved or w.reserved==n) and available(ctx,w,now) and (w.position-n.home).Magnitude<70 then n.target=w;best=dist end
     end
     n.deadline=now+15
     if not n.target then n.seek=now+3 end
@@ -314,7 +329,7 @@ function Rangers.start(ctx)
     if (n.position-w.position).Magnitude>6 or ctx.blocked(n,flat(w.position-n.position)) then
      n.mood="Tracking";n.trust=nil;walk(n,w.position,dt,8);return
     end
-    n.mood="Offering food";walk(n,n.position,dt,6,w.position)
+    w.reserved=n;n.mood="Offering food";walk(n,n.position,dt,6,w.position)
     w.pause=now+.5;w.wanderGoal=nil;w.face=n.position;ctx.move(w,w.position,dt,true)
     if not n.trust then n.trust=now+4;say(n,"Easy, "..w.g.species..". Have a berry.",now) end
     if now>=n.trust then n.trust=nil;adopt(n,w,now) end
@@ -329,16 +344,26 @@ function Rangers.start(ctx)
    if rain then say(n,"Let's wait out this rain.",now) end
   end
   n.mood=rain and "Heading back" or n.pet and "On patrol" or "Scouting"
-  walk(n,n.goal,dt,rain and 10 or 6)
+  walk(n,n.goal,dt,rain and 10 or n.paceBase)
  end
  function api.step(dt,now)
+  guild.tick(now)
   for _,n in ipairs(people) do
+   if n.offering and (n.offering~=n.target or n.chat>now or n.danger) then
+    if n.offering.reserved==n then n.offering.reserved=nil end
+    n.offering=nil
+   end
    think(n,dt,now)
-   if n.pet and not n.duel then
+   if n.target and n.target.reserved==n then n.offering=n.target end
+   if n.reserve then
+    walk(n.reserve,n.position-n.root.CFrame.LookVector*6-n.root.CFrame.RightVector*4,dt,n.danger and 20 or 12)
+   end
+   n.model:SetAttribute("TeamSize",n.reserve and 2 or n.pet and 1 or 0)
+   if n.pet and not n.duel and not n.practice then
     local goal=n.position-n.root.CFrame.LookVector*4+n.root.CFrame.RightVector*2
     walk(n.pet,goal,dt,n.danger and 20 or 11)
    end
-   local line=n.model.Name.."   /   "..n.mood.."\n"..(now<(n.untilTime or 0) and n.words or n.pet and n.pet.g.species.."  •  Duel ready" or "Wildlife ranger")
+   local line=n.model.Name.."   /   "..n.mood.."\n"..(now<(n.untilTime or 0) and n.words or n.pet and n.pet.g.species.."  •  Duel ready" or n.kind)
    if n.label.Text~=line then n.label.Text=line end
    n.model:SetAttribute("Mood",n.mood)
   end

@@ -1,7 +1,7 @@
 local B=require(script.Parent:WaitForChild("Bestiary"))
 local Rig={}
 local function piece(m,name,size,cf,color,material)
- local p=Instance.new("Part"); p.Name=name;p.Size=size;p.CFrame=cf;p.Color=color;p.Material=material or Enum.Material.SmoothPlastic;p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.TopSurface=Enum.SurfaceType.Smooth;p.BottomSurface=Enum.SurfaceType.Smooth;p.Parent=m;return p
+ local p=Instance.new("Part"); p.Name=name;p.Size=size;p.CastShadow=size.Magnitude>1.6;p.CFrame=cf;p.Color=color;p.Material=material or Enum.Material.SmoothPlastic;p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.TopSurface=Enum.SurfaceType.Smooth;p.BottomSurface=Enum.SurfaceType.Smooth;p.Parent=m;return p
 end
 function Rig.new(species,accent,seed,g)
  local m=Instance.new("Model");m.Name=species
@@ -9,8 +9,9 @@ function Rig.new(species,accent,seed,g)
  local f,k=d.form,d.feature
  local genes=g and g.genes or B.genes({seed=seed})
  local stage=g and g.stage or 0
- local scale=d.size*genes.size*(1+.06*stage)
+ local scale=(g and g.juvenile and .64 or 1)*d.size*genes.size*(1+.06*stage)
  local base=d.coat:Lerp(genes.shade<0 and Color3.new() or Color3.new(1,1,1),math.abs(genes.shade))
+ if g and g.moonlit then accent=Color3.fromHex("BDFBFF");base=Color3.fromHex("6C57C4") end
  if genes.mutation then base=base:Lerp(accent,.55) end
  local dark=base:Lerp(Color3.new(),.42)
  local light=base:Lerp(Color3.new(1,1,1),.48)

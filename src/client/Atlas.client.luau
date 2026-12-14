@@ -131,6 +131,8 @@ local function paint(host)
 end
 paint(main)
 paint(localMap)
+local camps,actors={},{}
+local objective
 local markers={}
 local ways,relics={},{}
 local selected=1
@@ -155,6 +157,7 @@ local function show(id)
   b.BackgroundColor3=i==id and gold or (i==1 or ways[tostring(i)]) and sea or ink
  end
 end
+local legend=label(panel,"◆  CAMP     •     ●  RANGER",U(.65,.025),U(.28,.037),sea,12)
 local function toggle(open)
  if hud:GetAttribute("Talking") or hud:GetAttribute("Bonding") then return end
  overlay.Visible=open
@@ -167,8 +170,8 @@ for i,v in ipairs(A.zones) do
  local b=box(main,v.name,pos,D(17,17),ink,"TextButton")
  b.AnchorPoint=V(.5,.5);b.Rotation=45;rim(b,cream,3)
  markers[i]=b
- local name=label(main,v.short,pos+UDim2.new(0,0,0,10),U(.22,.048),cream,14)
- name.AnchorPoint=V(.5,0);name.TextStrokeTransparency=.14
+ local name=label(main,v.short,pos+UDim2.new(0,0,0,-13),U(.22,.048),cream,14)
+ name.AnchorPoint=V(.5,1);name.TextStrokeTransparency=.14;name.ZIndex=5
  b.Activated:Connect(function() show(i) end)
  dot(localMap,v.short,pos,8,gold)
 end
@@ -183,6 +186,40 @@ local function mark(point)
  if point then pin.Position=coords(point.X,point.Y) end
 end
 mark(nil)
+for i,c in ipairs(A.camps) do
+ local b=box(main,c.name,coords(c.x,c.z),D(12,12),Color3.fromHex(c.tint),"TextButton")
+ b.AnchorPoint=V(.5,.5);b.Rotation=45;b.ZIndex=3;rim(b,cream,2)
+ camps[i]=b
+ dot(localMap,c.name,coords(c.x,c.z),10,Color3.fromHex(c.tint))
+ b.Activated:Connect(function()
+  show(i);mark(V(c.x,c.z));subtitle.Text=c.name
+  hint.Text=c.family.." herd   /   "..c.hunter.." pack\nSpring, forage and supplies"
+  status.Text="Camp pinned   •   Travel uses the waystone"
+ end)
+end
+local taskPin=label(main,"!",U(.5,.5),D(25,28),gold,23)
+taskPin.ZIndex=6;taskPin.AnchorPoint=V(.5,1);taskPin.TextStrokeTransparency=.05;taskPin.Visible=false
+local taskDot=dot(radar,"Task",U(.5,.5),10,gold);taskDot.Visible=false;taskDot.ZIndex=4
+local function observe(m)
+ if not m:GetAttribute("Ranger") then return end
+ local button=box(main,m.Name,U(.5,.5),D(8,8),sea,"TextButton")
+ button.AnchorPoint=V(.5,.5);button.ZIndex=4;rim(button,ink,6)
+ local marker=dot(localMap,m.Name,U(.5,.5),7,sea)
+ Instance.new("UICorner",marker).CornerRadius=UDim.new(1,0)
+ actors[m]={button,marker}
+ button.Activated:Connect(function()
+  if not m.PrimaryPart then return end
+  local pos=m.PrimaryPart.Position
+  show(m:GetAttribute("Camp") or 1);subtitle.Text=m.Name
+  hint.Text=(m:GetAttribute("Personality") or "Ranger").."   /   "..(m:GetAttribute("Mood") or "Exploring")
+  mark(V(pos.X,pos.Z));status.Text="Last position pinned"
+ end)
+end
+task.spawn(function()
+ local world=workspace:WaitForChild("BeastboundRuntime")
+ world.ChildAdded:Connect(observe)
+ for _,m in world:GetChildren() do observe(m) end
+end)
 map.Activated:Connect(function(io)
  if not io then return end
  local uv=(V(io.Position.X,io.Position.Y)-map.AbsolutePosition)/map.AbsoluteSize
@@ -206,6 +243,7 @@ input.InputBegan:Connect(function(io,used)
  if not used and io.KeyCode==Enum.KeyCode.M then toggle(not overlay.Visible) end
 end)
 remote.OnClientEvent:Connect(function(kind,data)
+ if kind=="FieldTask" then objective=data;return end
  if kind=="Atlas" then ways=data.ways;relics=data.relics;show(selected)
  elseif kind=="ShowMap" then selected=data;toggle(true)
  elseif kind=="Trip" then if data==true then mark(nil);toggle(false) else status.Text=data end
@@ -222,6 +260,26 @@ game:GetService("RunService").RenderStepped:Connect(function(dt)
  miniScale.Scale=math.clamp(math.min(width/1080,cam.ViewportSize.Y/650),.53,1)
  mini.Position=UDim2.new(1,-12,0,width<565 and 159 or 62)
  local pos=V(root.Position.X,root.Position.Z)
+ local goal
+ if objective then
+  local camp=A.camps[objective.region]
+  goal=V(camp.x-7,camp.z-7)
+ end
+ for m,pair in pairs(actors) do
+  if not m.Parent then pair[1]:Destroy();pair[2]:Destroy();actors[m]=nil
+  elseif m.PrimaryPart then
+   local here=m.PrimaryPart.Position
+   pair[1].Position=coords(here.X,here.Z);pair[2].Position=pair[1].Position
+   if objective and objective.ready and objective.id==m:GetAttribute("Ranger") then goal=V(here.X,here.Z) end
+  end
+ end
+ taskPin.Visible=goal~=nil;taskDot.Visible=goal~=nil
+ if goal then
+  taskPin.Position=coords(goal.X,goal.Y)
+  local delta=goal-pos
+  local offset=delta/math.max(320,math.max(math.abs(delta.X),math.abs(delta.Y))/.45)
+  taskDot.Position=U(.5+offset.X,.5+offset.Y)
+ end
  localMap.Position=U(-2-pos.X/320,-2-pos.Y/320)
  you.Position=coords(pos.X,pos.Y)
  arrow.Rotation=math.deg(math.atan2(cam.CFrame.LookVector.X,-cam.CFrame.LookVector.Z))

@@ -2,6 +2,12 @@
 
 A creature-taming adventure built in Roblox Studio. Explore Oakheart and six surrounding habitats, bond with wild beasts, develop their powers and challenge traveling rangers.
 
+## v0.407 · Field assignments
+
+Open **M** to find colored camp diamonds and moving ranger dots. Talk to a ranger with **Q** and choose **Quest**. Follow the gold marker to the camp, check its supply sign with **R** or observe the requested species, then return to the same ranger and choose **Collect**. Bring a bonded companion to receive skill points. Friendly matches and assignments build trust.
+
+Look for herds and packs near the seven camps. Visit Briar Rest, Mothlight or Cinder Watch at night for a chance to see Moonlit variants.
+
 ## Run the project
 
 1. Install the Rojo Studio plugin and Rojo 7.7.1. The repository pins the command-line version in `aftman.toml`.
@@ -28,5 +34,5 @@ Find a level 1–3 animal near Oakheart. Dismiss your companion, stand within 12
 
 ## Development notes
 
-- [Field systems and testing](DEVELOPMENT.md) covers the v0.406 changes, code layout and remaining checks.
+- [Field systems and testing](DEVELOPMENT.md) covers the v0.407 and v0.406 changes, code layout and remaining checks.
 - [Bestiary](src/shared/Bestiary.luau) defines all 60 species. [Atlas](src/shared/Atlas.luau) defines regional boundaries, waystones and sound references.

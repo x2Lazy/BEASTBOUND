@@ -5,7 +5,8 @@ local DS=game:GetService("DataStoreService"):GetDataStore("Beastbound_v2")
 local Path=game:GetService("PathfindingService")
 local Debris=game:GetService("Debris")
 local C=require(RS:WaitForChild("BeastboundShared"):WaitForChild("Config"))
-local life
+local life,eco
+local Ecology=require(script.Parent.Ecology)
 local B=C.Bestiary
 local Rig=require(script.Parent.Rig)
 local remote=Instance.new("RemoteEvent");remote.Name="BeastboundCommand";remote.Parent=RS
@@ -57,15 +58,16 @@ local function setup(p)
  for _,g in ipairs(s.data.creatures) do B.prepare(g) end
  s.ready=true
  remote:FireClient(p,"Atlas",{ways=s.data.ways or {},relics=s.data.relics or {}})
+ if life then life.status(p,s) end
  p.CharacterRemoving:Connect(function() clear(s) end);sync(p,s,ok and "Welcome to Beastbound" or "Studio test: saving unavailable")
 end
 Players.PlayerAdded:Connect(setup);for _,p in ipairs(Players:GetPlayers()) do task.spawn(setup,p) end
 Players.PlayerRemoving:Connect(function(p) local s=states[p];if s then clear(s);states[p]=nil;save(p,s,true) end end)
 game:BindToClose(function() for p,s in pairs(states) do save(p,s,true) end end)
 local function refreshPlate(r)
- local name=r.boss and "Ancient Titan" or "Wild "..r.g.species
+ local name=r.boss and "Ancient Titan" or (r.g.juvenile and "Young " or r.g.moonlit and "Moonlit " or "Wild ")..r.g.species
  r.label.Text=string.format("%s  •  Lv. %d     %d / %d",name,r.g.level,math.ceil(r.hp),r.max)
- r.label.Text..="\n"..r.g.genes.rarity.."   /   "..B.disposition(r.g)
+ r.label.Text..="\n"..r.g.genes.rarity.."   /   "..B.disposition(r.g).."  •  "..(r.model:GetAttribute("Activity") or "Roaming")
  r.healthFill.Size=UDim2.fromScale(math.clamp(r.hp/r.max,0,1),1)
 end
 local function label(r)
@@ -99,16 +101,31 @@ local function label(r)
  r.healthFill=fill
  refreshPlate(r)
 end
-local fieldSlots={1,2,3,11,19,22,29,40,49,59}
+local fieldSlots={1,2,3,3,11,21,32,41,42,52,5,12,23,33,55}
+local campIds={1,1,1,2,3,4,5,6,6,7,2,3,4,5,7}
 local function spawnWild(i)
+ if wild[i] then return end
+ local event=Ecology.spawn(i)
+ if i>=83 and not event then return end
  local slot=fieldSlots[i-68]
  local id=slot or i-8
- local zone=(i<=8 or (slot and i<=71)) and 1 or B.list[id].zone
+ local zone=event and event.zone or campIds[i-68] or (i<=8 or (slot and i<=71)) and 1 or B.list[id].zone
  local info=Atlas.zones[zone]
- local species=i<=8 and ({"Wolf","Fox","Bear"})[(i-1)%3+1] or B.list[id].name
+ local species=event and event.species or i<=8 and ({"Wolf","Fox","Bear"})[(i-1)%3+1] or B.list[id].name
  local g=gene(species)
- g.level=({1,1,10,15,20,30,15})[zone]+(zone==1 and 0 or (id-1)%10)
+ g.level=event and event.level or ({1,1,10,15,20,30,15})[zone]+(zone==1 and 0 or (id-1)%10)
  local pos
+ if event then
+  pos=event.pos
+  if event.role=="Young" then g.juvenile=true end
+  if event.role=="Moonlit" then
+   g.moonlit=true;g.genes=B.genes(g);g.genes.mutation=true
+   if g.genes.rank<3 then g.genes.rank=3;g.genes.rarity="Rare" end
+  end
+ elseif slot and zone~=1 then
+  local c=Atlas.camps[zone]
+  pos=Vector3.new(c.x+(i<=76 and -9 or 9),0,c.z-18)
+ else
  for attempt=1,22 do
   local angle=(zone==1 and i*math.pi/4+.18 or i*2.399)+(attempt-1)*.41
   local radius=zone==1 and 68 or (zone==7 and 34 or 58+i%4*13)
@@ -118,9 +135,10 @@ local function spawnWild(i)
   pos=Vector3.new(x,h,z)
   if water>9 and math.abs(ground(pos).Y-h)<2 and (zone==1 or Atlas.region(x,z)==zone) then break end
  end
- local r=make(g,pos);r.home=r.position;r.index=i;r.model:SetAttribute("WildIndex",i);r.boss=i==8;if r.boss then r.hp*=4 end;r.max=r.hp;wild[i]=r;label(r)
+ end
+ local r=make(g,pos);r.zone=zone;r.role=event and event.role;r.model:SetAttribute("Role",r.role);r.home=r.position;r.index=i;r.model:SetAttribute("WildIndex",i);r.boss=i==8;if r.boss then r.hp*=4 end;r.max=r.hp;wild[i]=r;label(r)
 end
-for i=1,68+#fieldSlots do spawnWild(i) end
+for i=1,117 do spawnWild(i) end
 local function fx(pos,color,size)
  local element="Fire";for k,v in pairs(C.Colors) do if v==color then element=k end end
  remote:FireAllClients("Effect",{position=pos,color=color,size=size,element=element})
@@ -155,7 +173,7 @@ local function hurt(p,s,t,amount)
  refreshPlate(t)
  feedback(p,t,t.hp<=0 and "Finish" or "Hit",before-t.hp)
  fx(t.position+Vector3.new(0,2,0),C.Colors[s.r.g.element],2)
- if t.hp<=0 then local g=s.r.g;g.xp+=t.boss and 100 or 30;while g.xp>=g.level*50 do g.xp-=g.level*50;g.level+=1;g.points+=2;B.prepare(g) end;t.model:Destroy();wild[t.index]=nil;s.target=nil;task.delay(12,function() spawnWild(t.index) end);sync(p,s,"Victory! Experience earned") end
+ if t.hp<=0 then local g=s.r.g;g.xp+=t.boss and 100 or 30;while g.xp>=g.level*50 do g.xp-=g.level*50;g.level+=1;if g.level>=4 then g.juvenile=nil end;g.points+=2;B.prepare(g) end;t.model:Destroy();wild[t.index]=nil;s.target=nil;task.delay(12,function() spawnWild(t.index) end);sync(p,s,"Victory! Experience earned") end
 end
 local function cast(p,s,r,a,id,now)
  local t=s.target;local k=a.kind;local selfOnly=({shield=true,heal=true,cleanse=true,energy=true,haste=true,reflect=true,retreat=true})[k]
@@ -357,7 +375,7 @@ remote.OnServerEvent:Connect(function(p,cmd,arg)
  if cmd=="Evolve" and g and not r and g.level>=15 and not g.path and (arg=="Dawn" or arg=="Dusk") then
   g.path=arg;B.prepare(g);sync(p,s,"Evolved into "..B.title(g));return
  end
- if cmd=="Sync" then atlasState(p,s);sync(p,s);return
+ if cmd=="Sync" then if life then life.status(p,s) end;atlasState(p,s);sync(p,s);return
  elseif cmd=="Travel" then travel(p,s,arg,now);return
  elseif cmd=="Summon" then if not g then sync(p,s,"Tame a wild creature first!");return end;if now<(s.lockUntil or 0) or (r and now<(r.combatUntil or 0)) then sync(p,s,"Combat lockout active");return end;if r then clear(s) else s.r=make(g,root.Position+Vector3.new(4,0,0));s.r.owner=p;local old=s.runtime and s.runtime[g.seed];if old then s.r.hp=old.hp>0 and math.min(old.hp,maxhp(g)) or maxhp(g)*.35;s.r.energy=old.energy;s.r.cd=old.cd end;fx(s.r.position+Vector3.new(0,2,0),C.Colors[g.element],5) end
  elseif cmd=="Select" and type(arg)=="number" and arg%1==0 and s.data.creatures[arg] and not r and now>=(s.lockUntil or 0) then s.data.active=arg
@@ -484,7 +502,7 @@ local function wildStep(w,dt,now)
  if not e and now>=(w.scan or 0) then
   w.scan=now+.4
   local best=B.radius(w.g)
-  local awake=now>=(w.calmUntil or 0)
+  local awake=now>=(w.calmUntil or 0) and w.activity~="Sleeping"
   for p,s in pairs(states) do
    local r=s.r
    if awake and r and not s.bond and r.hp>0 and not s.duel and best>0 then
@@ -497,7 +515,7 @@ local function wildStep(w,dt,now)
   w.enemy=e
  end
  if not e then
-  if not life.react(w,dt,now) then roam(w,dt,now) end
+  if not life.react(w,dt,now) and not eco.move(w,dt) then roam(w,dt,now) end
   return
  end
  w.chasing=nil
@@ -548,12 +566,16 @@ local function wildStep(w,dt,now)
   remote:FireClient(e.owner,"Warning",{at=now+wind,center=center,radius=radius,species=species,name=profile.name})
  end
 end
-life=require(script.Parent.Rangers).start({
+local context={
+ spawnWild=spawnWild,camps=Atlas.camps,campIds=campIds,scenery=scenery,
  world=world,states=states,wild=wild,move=move,route=route,blocked=blocked,ground=ground,
  remote=remote,sync=sync,animate=animate,refresh=refreshPlate,config=C,rig=Rig,fx=fx,
-})
+}
+eco=Ecology.start(context)
+life=require(script.Parent.Rangers).start(context)
 local elapsed=0;local ticktime=0
 Run.Heartbeat:Connect(function(dt) elapsed+=dt;ticktime+=dt;if elapsed<.033 then return end;dt=math.min(elapsed,.2);elapsed=0;local now=workspace:GetServerTimeNow()
+ eco.tick(now)
  life.step(dt,now)
  for p,s in pairs(states) do if s.duel then continue end;local r=s.r;local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart");checkBond(p,s,now);if ticktime>=.5 and root and s.ready then discover(p,s,root.Position) end;if r and root then r.energy=math.min(100,r.energy+8*dt);if r.g.trait=="Regenerator" then r.hp=math.min(maxhp(r.g),r.hp+dt) end;local t=s.target;if s.mode=="Defend" and (not t or t.hp<=0) then for _,w in pairs(wild) do if w.enemy==r then s.target=w;break end end;t=s.target end
  if t and t.hp>0 and not t.bondOwner and (t.position-root.Position).Magnitude<80 then
@@ -568,7 +590,21 @@ Run.Heartbeat:Connect(function(dt) elapsed+=dt;ticktime+=dt;if elapsed<.033 then
   end
   if not goal or (s.mode~="Retreat" and (root.Position-(r.followAnchor or root.Position)).Magnitude>5) then r.followAnchor=root.Position;goal=root.Position-root.CFrame.LookVector*5+root.CFrame.RightVector*3;r.followGoal=goal end;if (goal-r.position).Magnitude>90 then r.velocity=Vector3.zero;r.waypoints=nil;Rig.pose(r,ground(goal),r.yaw,false,false,dt) else move(r,route(r,goal),dt,false) end end
  if r.hp<=0 then clear(s);sync(p,s,"Creature defeated; summon again") elseif ticktime>=.5 then sync(p,s) end end end
- for _,w in pairs(wild) do wildStep(w,dt,now) end
+ -- Distant creatures retain needs and activities, but route at a lower rate.
+ for _,w in pairs(wild) do
+  if now>=(w.checkDistance or 0) then
+   w.checkDistance=now+.85+(w.index%9)*.05
+   w.distant=true
+   for p in pairs(states) do
+    local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+    if root and (root.Position-w.position).Magnitude<145 then w.distant=false;break end
+   end
+  end
+  w.elapsed=(w.elapsed or 0)+dt
+  if not w.distant or w.enemy or w.chasing or w.claimed or w.elapsed>=.13 then
+   wildStep(w,math.min(.2,w.elapsed),now);w.elapsed=0
+  end
+ end
  if ticktime>=.5 then for p,s in pairs(states) do if s.ready and not s.r then sync(p,s) end end;ticktime=0 end
 end)
 task.spawn(function() while task.wait(90) do for p,s in pairs(states) do task.spawn(save,p,s) end end end)

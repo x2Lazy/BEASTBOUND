@@ -116,18 +116,22 @@ function W.build(origin,parent)
    crown.Shape=Enum.PartType.Ball
   end
  end
+ local villageCamp=require(game.ReplicatedStorage.BeastboundShared.Atlas).camps[1]
+ local function outsideCamp(x,z)
+  return (x-villageCamp.x)^2+(z-villageCamp.z)^2>28^2
+ end
  for i=1,64 do
   local a=i*2.4
   local r=rng:NextNumber(76,185)
   local x,z=math.cos(a)*r,math.sin(a)*r
-  if math.abs(x)>14 and math.abs(z)>14 then tree(x,z,rng:NextNumber(10,23),i%5==0) end
+  if outsideCamp(x,z) and math.abs(x)>14 and math.abs(z)>14 then tree(x,z,rng:NextNumber(10,23),i%5==0) end
  end
  for _,x in {-17,17} do for _,z in {-17,17} do tree(x,z,13,x*z>0) end end
  for i=1,170 do
   local a=i*2.4
   local r=rng:NextNumber(14,150)
   local x,z=math.cos(a)*r,math.sin(a)*r
-  if math.abs(x)>10 and math.abs(z)>10 then
+  if outsideCamp(x,z) and math.abs(x)>10 and math.abs(z)>10 then
    local pos=V(x,-.65,z)
    local bush=detail("Fern",V(2.6,1.5,2),pos,C(57,121,63),M.Grass)
    bush.Shape=Enum.PartType.Ball

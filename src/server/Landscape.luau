@@ -128,7 +128,9 @@ function L.build(parent)
    local spray=mist:Clone();spray.EmissionDirection=Enum.NormalId.Top;spray.Speed=NumberRange.new(5,14);spray.Parent=foam
   end
  end
+ require(script.Parent.FieldSites)(parent,part)
  local function nearFeature(x,z)
+  for _,v in A.camps do if (x-v.x)^2+(z-v.z)^2<40^2 then return true end end
   for _,c in ipairs(A.caves) do if (x-c[1])^2+(z-c[2])^2<56^2 then return true end end
   for _,v in ipairs(A.zones) do if (x-v.x)^2+(z-v.z)^2<72^2 then return true end end
   return false

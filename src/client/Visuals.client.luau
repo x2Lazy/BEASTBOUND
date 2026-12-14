@@ -12,18 +12,42 @@ local function register(m)
  for _,p in ipairs(m:GetChildren()) do add(p) end;m.ChildAdded:Connect(add)
 end
 world.ChildAdded:Connect(function(m) task.spawn(register,m) end);for _,m in ipairs(world:GetChildren()) do task.spawn(register,m) end
+local bodies,transforms={},{}
 Run.RenderStepped:Connect(function(dt)
+ local camera=workspace.CurrentCamera
+ if not camera then return end
+ table.clear(bodies);table.clear(transforms)
+ local now=workspace:GetServerTimeNow()
  dt=math.min(dt,.1)
  for m,r in pairs(rigs) do
   if not m.Parent then rigs[m]=nil;continue end
   local target=r.root.CFrame;local old=r.cf.Position
-  local distance=(target.Position-workspace.CurrentCamera.CFrame.Position).Magnitude
+  local distance=(target.Position-camera.CFrame.Position).Magnitude
+  if distance>38 then
+   local pixel=camera:WorldToViewportPoint(target.Position)
+   local size=camera.ViewportSize
+   if pixel.Z<0 or pixel.X< -100 or pixel.Y< -100 or pixel.X>size.X+100 or pixel.Y>size.Y+100 then
+    r.elapsed=.25;continue
+   end
+  end
   r.elapsed=(r.elapsed or 0)+dt
-  if r.elapsed<(distance>220 and .65 or distance>95 and .12 or distance>55 and .05 or 0) then continue end
+  if r.elapsed<(distance>205 and .22 or distance>96 and .12 or distance>52 and .065 or 0) then continue end
+  if distance>96 then
+   -- A rigid silhouette at range avoids per-joint work and shadow invalidations.
+   if r.lastFar~=target then
+    local base=target*CFrame.new(0,-1.7*r.scale,0)
+    for p,v in pairs(r.parts) do
+     if p.Parent then table.insert(bodies,p);table.insert(transforms,base*v.cf) end
+    end
+    r.lastFar=target
+   end
+   r.cf=target;r.elapsed=0;continue
+  end
+  r.lastFar=nil
   local dt=math.min(r.elapsed,.25);r.elapsed=0
   if (target.Position-old).Magnitude>35 then r.cf=target else r.cf=r.cf:Lerp(target,1-math.exp(-18*dt)) end
   local d=r.cf.Position-old;local speed=Vector3.new(d.X,0,d.Z).Magnitude/math.max(dt,.001);r.speed+=(math.min(speed,30)-r.speed)*(1-math.exp(-9*dt));local gait=math.clamp(r.speed/7,0,1);r.phase+=dt*r.speed*(m.Name=="Bear" and 1.24 or m.Name=="Fox" and 1.89 or 1.55)
-  local sc=r.scale;local base=r.cf*CFrame.new(0,-1.7*sc,0);local age=workspace:GetServerTimeNow()-(m:GetAttribute("AttackAt") or -100);local strike,shift=0,0
+  local sc=r.scale;local base=r.cf*CFrame.new(0,-1.7*sc,0);local age=now-(m:GetAttribute("AttackAt") or -100);local strike,shift=0,0
   local wind=m:GetAttribute("Windup") or .31
   local action=m:GetAttribute("MoveName")
   local charge,twist,rise=0,0,0
@@ -53,10 +77,14 @@ Run.RenderStepped:Connect(function(dt)
   local breath=math.sin(os.clock()*(m.Name=="Bear" and 1.6 or 2.4)+sc)
   local bob=(math.sin(r.phase*2)*.066*gait+breath*.038*(1-gait)+rise)*sc
   local recoil=math.clamp(1-(workspace:GetServerTimeNow()-(m:GetAttribute("HitAt") or -10))/.24,0,1)
+  local activity=m:GetAttribute("Activity")
+  local down=activity=="Sleeping" and .8 or (activity=="Drinking" or activity=="Foraging" or activity=="Feeding") and .52 or 0
+  r.down=(r.down or 0)+(down-(r.down or 0))*math.min(dt*5,1)
+  if activity=="Sleeping" then base*=CFrame.new(0,-.62*sc,0)*CFrame.Angles(0,0,.14) end
   local chest=CFrame.new(0,bob,recoil*.24*sc)*CFrame.Angles(rise*.3,twist,.035*math.cos(r.phase)*gait)
   for p,v in pairs(r.parts) do if not p.Parent then r.parts[p]=nil;continue end
    local g=v.group;local off=chest
-   if g=="head" then local pivot=Vector3.new(0,2.6,-1.3)*sc;off*=CFrame.new(pivot)*CFrame.Angles(-strike*.48+math.sin(r.phase)*.06*gait+breath*.03,.11*math.sin(os.clock()*1.3)*(1-gait),recoil*.13)*CFrame.new(-pivot)
+   if g=="head" then local pivot=Vector3.new(0,2.6,-1.3)*sc;off*=CFrame.new(pivot)*CFrame.Angles(-r.down-strike*.48+math.sin(r.phase)*.06*gait+breath*.03,.11*math.sin(os.clock()*1.3)*(1-gait),recoil*.13)*CFrame.new(-pivot)
    elseif g=="tail" then local pivot=Vector3.new(0,2,1.8)*sc;off*=CFrame.new(pivot)*CFrame.Angles(0,math.sin(os.clock()*2+r.phase*.3)*(m.Name=="Fox" and .42 or .2),0)*CFrame.new(-pivot)
    elseif g and g:sub(1,4)=="wing" then
     local side=tonumber(g:sub(5))
@@ -85,9 +113,10 @@ Run.RenderStepped:Connect(function(dt)
      off=CFrame.new(0,lift-drop,0)*CFrame.new(pivot)*CFrame.Angles(swing+brace,0,0)*CFrame.new(-pivot)
     end
    end
-   p.CFrame=base*off*v.cf
+   table.insert(bodies,p);table.insert(transforms,base*off*v.cf)
   end
  end
+ if #bodies>0 then workspace:BulkMoveTo(bodies,transforms,Enum.BulkMoveMode.FireCFrameChanged) end
 end)
 local effects=Instance.new("Folder")
 effects.Name="LocalCombatEffects"

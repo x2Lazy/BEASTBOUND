@@ -1,5 +1,20 @@
 # BEASTBOUND development notes
 
+## v0.407 · Ecosystem and guild
+
+- **Population.** The 60-species roster now starts with 117 individuals including 35 camp animals and 15 animals along ranger routes. Each family has two adults and a juvenile, with a two-member pack nearby. Level 1–3 animals remain peaceful on approach. Player combat and bonding take priority over background hunts. Predator catches are nonlethal and grant no player experience.
+- **Needs.** Animals forage, drink, sleep, patrol, pursue prey and guard young. Rain slows thirst and sends some animals to shelter. Mist shortens hunting range. At dusk each of three camps rolls independently for a Moonlit Owl, Mothwing or Raven. Unclaimed visitors leave at dawn.
+- **Rangers.** Fifteen rangers have individual routines, partners, friends and personalities. They barter berries and herbs, train teams of up to two, and hold best-of-three practice matches. Team training increases difficulty in friendly duels. These simulations restart on a new server.
+- **Player history.** The existing player payload stores reputation and one active quest under guild, plus contact-specific trust, visits, completed tasks, cooldowns and the last finished duel outcome. Older saves initialize these fields on first contact. Supply and observation assignments award points to the active companion. Allies earn an extra point.
+- **World.** FieldSites builds seven camps with supplies, water, forage, bedrolls, hearths and trail markers. Atlas shares coordinates with the map, minimap and server. Ranger map pins capture a position. A completed quest tracks its ranger live.
+- **Runtime.** Ecology updates decisions twice per second. Distant wild animals route less frequently. Visuals batches part transforms and uses rigid poses at distance.
+
+### Studio checks
+
+With temporary data, tested a supply assignment from acceptance to collection, the trust upgrade, a player duel and its remembered result. Observed ranger exchanges and matches, hunting and flight, rain shelter, sleeping and two Moonlit variants. After testing, removed the temporary profile and compared the final scripts with Studio.
+
+A short camp sample measured about 15 client FPS in Studio after batching. Profile a foreground client, mobile hardware and a populated server before release. Verify cross-session persistence in a separate test experience. The existing asset type warning for 203785492 remains.
+
 ## v0.406 · Living wildlife
 
 The world starts with eight Oakheart encounters, 60 regional encounters and ten additional animals near ranger routes. Each region outside Oakheart has ten species. A creature can move between wild and ranger ownership while keeping its individual appearance. Rangers and their partnerships live for the current server session.
@@ -15,7 +30,8 @@ The world starts with eight Oakheart encounters, 60 regional encounters and ten 
 | Location | Responsibilities |
 | --- | --- |
 | src/server/Main.server.luau | Player sessions, Beastbound_v2 persistence, bonding, combat, spawning, movement and weather |
-| src/server/Rangers.luau | Ranger characters, pursuit, conversations, transfers and sparring |
+| src/server/Rangers.luau and Guild.luau | Ranger characters, routines, assignments, relationships, trades and duels |
+| src/server/Ecology.luau and FieldSites.luau | Needs, family and predator behavior, night encounters and camps |
 | src/server/World.luau and Landscape.luau | Buildings, terrain, vegetation and exploration objects |
 | src/shared | Atlas, species, combat definitions, audio references and the shared procedural rig |
 | src/client | HUD, journal, guide, draggable power tree, map, animation, effects and sound |
