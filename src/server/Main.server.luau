@@ -55,11 +55,44 @@ end
 Players.PlayerAdded:Connect(setup);for _,p in ipairs(Players:GetPlayers()) do task.spawn(setup,p) end
 Players.PlayerRemoving:Connect(function(p) local s=states[p];if s then clear(s);states[p]=nil;save(p,s,true) end end)
 game:BindToClose(function() for p,s in pairs(states) do save(p,s,true) end end)
-local function label(r,text)
- local gui=Instance.new("BillboardGui");gui.Size=UDim2.fromOffset(160,40);gui.StudsOffset=Vector3.new(0,3.5,0);gui.AlwaysOnTop=true;gui.Parent=r.root;local l=Instance.new("TextLabel");l.Size=UDim2.fromScale(1,1);l.BackgroundTransparency=1;l.TextColor3=Color3.new(1,1,1);l.TextStrokeTransparency=.3;l.Font=Enum.Font.GothamBold;l.TextSize=13;l.Text=text;l.Parent=gui;r.label=l
+local function refreshPlate(r)
+ local name=r.boss and "Ancient Titan" or "Wild "..r.g.species
+ r.label.Text=string.format("%s  •  Lv. %d     %d / %d",name,r.g.level,math.ceil(r.hp),r.max)
+ r.healthFill.Size=UDim2.fromScale(math.clamp(r.hp/r.max,0,1),1)
+end
+local function label(r)
+ local gui=Instance.new("BillboardGui")
+ gui.Name="WildHealth"
+ gui.Size=UDim2.fromOffset(202,36)
+ gui.StudsOffsetWorldSpace=Vector3.new(0,3.1*r.scale+.75,0)
+ gui.MaxDistance=r.boss and 120 or 72
+ gui.AlwaysOnTop=false
+ gui.LightInfluence=0
+ gui.Parent=r.root
+ local text=Instance.new("TextLabel",gui)
+ text.Size=UDim2.fromScale(1,1)
+ text.BackgroundColor3=Color3.fromRGB(15,24,39)
+ text.BackgroundTransparency=.12
+ text.TextColor3=r.boss and Color3.fromRGB(255,209,119) or Color3.new(1,1,1)
+ text.Font=Enum.Font.GothamBold
+ text.TextSize=13
+ text.TextYAlignment=Enum.TextYAlignment.Top
+ Instance.new("UICorner",text)
+ Instance.new("UIPadding",text).PaddingTop=UDim.new(0,4)
+ local track=Instance.new("Frame",gui)
+ track.Size=UDim2.new(1,-16,0,6)
+ track.Position=UDim2.fromOffset(8,23)
+ track.BackgroundColor3=Color3.fromRGB(61,42,56)
+ track.BorderSizePixel=0
+ local fill=Instance.new("Frame",track)
+ fill.BorderSizePixel=0
+ fill.BackgroundColor3=r.boss and Color3.fromRGB(245,166,62) or Color3.fromRGB(247,94,87)
+ r.label=text
+ r.healthFill=fill
+ refreshPlate(r)
 end
 local function spawnWild(i)
- local species=({"Wolf","Fox","Bear"})[(i-1)%3+1];local angle=i*2.399;local radius=i<=8 and 55 or 150+((i*37)%490);local pos=origin+Vector3.new(math.cos(angle)*radius,0,math.sin(angle)*radius);local g=gene(species);g.level=i<=8 and 1 or math.floor(i/3);local r=make(g,pos);r.home=r.position;r.index=i;r.model:SetAttribute("WildIndex",i);r.boss=i==8;if r.boss then r.hp*=4 end;r.max=r.hp;wild[i]=r;label(r,(r.boss and "Ancient Titan" or "Wild "..species).." | "..math.floor(r.hp))
+ local species=({"Wolf","Fox","Bear"})[(i-1)%3+1];local angle=i*2.399;local radius=i<=8 and 55 or 150+((i*37)%490);local pos=origin+Vector3.new(math.cos(angle)*radius,0,math.sin(angle)*radius);local g=gene(species);g.level=i<=8 and 1 or math.floor(i/3);local r=make(g,pos);r.home=r.position;r.index=i;r.model:SetAttribute("WildIndex",i);r.boss=i==8;if r.boss then r.hp*=4 end;r.max=r.hp;wild[i]=r;label(r)
 end
 for i=1,32 do spawnWild(i) end
 local function fx(pos,color,size)
@@ -68,7 +101,7 @@ local function fx(pos,color,size)
 end
 local function nearest(pos,range) local best;for _,r in pairs(wild) do local d=(r.position-pos).Magnitude;if r.hp>0 and d<range then best=r;range=d end end;return best end
 local function hurt(p,s,t,amount)
- if not t or t.hp<=0 then return end;s.r.combatUntil=workspace:GetServerTimeNow()+12;t.bondExpiry=0;t.hp=math.max(0,t.hp-amount*((t.exposeUntil or 0)>workspace:GetServerTimeNow() and 1.25 or 1));t.enemy=s.r;t.label.Text=(t.boss and "Ancient Titan" or "Wild "..t.g.species).." | "..math.ceil(t.hp);fx(t.position+Vector3.new(0,2,0),C.Colors[s.r.g.element],2)
+ if not t or t.hp<=0 then return end;s.r.combatUntil=workspace:GetServerTimeNow()+12;t.bondExpiry=0;t.hp=math.max(0,t.hp-amount*((t.exposeUntil or 0)>workspace:GetServerTimeNow() and 1.25 or 1));t.enemy=s.r;refreshPlate(t);fx(t.position+Vector3.new(0,2,0),C.Colors[s.r.g.element],2)
  if t.hp<=0 then local g=s.r.g;g.xp+=t.boss and 100 or 30;while g.xp>=g.level*50 do g.xp-=g.level*50;g.level+=1;g.points+=2 end;t.model:Destroy();wild[t.index]=nil;s.target=nil;task.delay(12,function() spawnWild(t.index) end);sync(p,s,"Victory! Experience earned") end
 end
 local function cast(p,s,r,a,id,now)

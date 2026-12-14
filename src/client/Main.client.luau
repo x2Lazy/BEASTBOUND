@@ -90,7 +90,114 @@ edge(bar,gold)
 local limit=Instance.new('UISizeConstraint',bar)
 limit.MaxSize=Vector2.new(840,112)
 local buttons={}
-for i=1,4 do buttons[i]=button(bar,'',UDim2.new(.24,0,0,54),UDim2.new((i-1)*.25+.005,0,0,5),function() local id=slots()[i];if id then send('Power',id) end end) end
+-- Paths on a 24-unit canvas keep the ability glyphs usable without asset downloads.
+local paths={
+ Bolt={{15,2,5,14,12,14,9,22,20,10,13,10,15,2}},
+ Burst={{12,1,15,9,23,12,15,15,12,23,9,15,1,12,9,9,12,1}},
+ Mend={{9,3,15,3,15,9,21,9,21,15,15,15,15,21,9,21,9,15,3,15,3,9,9,9,9,3}},
+ Rush={{4,4,12,12,4,20},{13,4,21,12,13,20}},
+ shield={{12,2,21,6,19,16,12,22,5,16,3,6,12,2}},
+ strike={{4,17,17,4,21,3,20,7,7,20},{3,12,12,21}},
+ bleed={{12,2,20,14,18,19,12,22,6,19,4,14,12,2}},
+ weaken={{4,7,12,15,20,7},{4,14,12,22,20,14}},
+ slow={{5,3,19,3,5,21,19,21,5,3}},
+ burn={{12,2,20,12,20,18,12,22,5,18,4,10,10,13,12,2}},
+ hybrid={{2,12,9,4,16,12,9,20,2,12},{8,12,15,4,22,12,15,20,8,12}},
+ double={{2,18,14,4},{10,20,22,6}},
+ execute={{4,4,20,20},{4,20,20,4}},
+ retreat={{11,4,3,12,11,20},{20,4,12,12,20,20}},
+ expose={{1,12,12,4,23,12,12,20,1,12},{12,10,12,14}},
+}
+local aliases={area='Burst',dash='Rush',heal='Mend',energy='Bolt',haste='Rush',
+ reflect='shield',cleanse='Burst',drain='bleed'}
+local function drawIcon(parent,kind,color)
+ parent:ClearAllChildren()
+ for _,path in ipairs(paths[aliases[kind] or kind] or paths.strike) do
+  for j=1,#path-2,2 do
+   local start=Vector2.new(path[j],path[j+1])
+   local delta=Vector2.new(path[j+2],path[j+3])-start
+   local mid=start+delta*.5
+   local line=Instance.new('Frame')
+   line.AnchorPoint=Vector2.new(.5,.5)
+   line.Position=UDim2.fromOffset(mid.X,mid.Y)
+   line.Size=UDim2.fromOffset(delta.Magnitude+1,2)
+   line.Rotation=math.deg(math.atan2(delta.Y,delta.X))
+   line.BackgroundColor3=color
+   line.BorderSizePixel=0
+   line.Parent=parent
+  end
+ end
+end
+local function slotText(parent,y,h,cap)
+ local l=label(parent,'',UDim2.new(1,-46,0,h),UDim2.fromOffset(40,y))
+ l.TextXAlignment=Enum.TextXAlignment.Left
+ Instance.new('UITextSizeConstraint',l).MaxTextSize=cap
+ return l
+end
+for i=1,4 do
+ local b=button(bar,'',UDim2.new(.25,-8,0,54),UDim2.new((i-1)*.25,4,0,5),function()
+  local id=slots()[i]
+  if id then send('Power',id) end
+ end,ink)
+ edge(b,frost)
+ local icon=Instance.new('Frame',b)
+ icon.BackgroundTransparency=1
+ icon.Size=UDim2.fromOffset(24,24)
+ icon.Position=UDim2.fromOffset(9,13)
+ local fill=Instance.new('Frame',b)
+ fill.BorderSizePixel=0
+ fill.Position=UDim2.new(0,6,1,-5)
+ local item={box=b,icon=icon,fill=fill,title=slotText(b,3,23,16),status=slotText(b,26,18,13)}
+ buttons[i]=item
+ local function fit()
+  local compact=b.AbsoluteSize.X<115
+  icon.Visible=not compact
+  for _,l in ipairs({item.title,item.status}) do
+   l.Position=UDim2.fromOffset(compact and 4 or 40,l.Position.Y.Offset)
+   l.Size=UDim2.new(1,compact and -8 or -46,0,l.Size.Y.Offset)
+   l.TextXAlignment=compact and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
+  end
+ end
+ b:GetPropertyChangedSignal('AbsoluteSize'):Connect(fit)
+ fit()
+end
+local function updateSlots(now)
+ local g=active()
+ local equipped=slots()
+ for i,item in ipairs(buttons) do
+  local id=equipped[i]
+  local a=id and (C.Nodes[id] or C.Powers[id])
+  local accent=g and C.Colors[g.element] or frost
+  if item.id~=id or item.accent~=accent then
+   item.id=id
+   item.accent=accent
+   item.title.Text=i..'  '..(a and (a.name or id) or 'Locked')
+   drawIcon(item.icon,a and (a.kind or id) or 'shield',a and accent or frost)
+  end
+  local timeLeft=a and math.max(0,(state.cd[id] or 0)-now) or 0
+  local status=not a and 'Tame first' or not state.summoned and 'Dismissed' or
+   timeLeft>0 and 'Cooling' or state.energy<a.cost and 'Low energy' or 'Ready'
+  if item.phase~=status or item.tint~=accent or item.power~=id then
+   item.phase=status
+   item.tint=accent
+   item.power=id
+   local ready=status=='Ready'
+   local color=ready and accent or status=='Cooling' and gold or frost
+   item.status.TextColor3=color
+   item.status.Text=ready and (a.cost..' energy') or status
+   item.box.BackgroundColor3=ready and ink:Lerp(accent,.22) or ink
+   edge(item.box,ready and accent or ink:Lerp(color,.36))
+   item.fill.BackgroundColor3=color
+   item.fill.Visible=ready or status=='Cooling'
+   item.fill.Size=UDim2.new(1,-12,0,3)
+  end
+  if status=='Cooling' then
+   local progress=math.clamp(1-timeLeft/a.cd,0,1)
+   item.fill.Size=UDim2.new(progress,-12*progress,0,3)
+   item.status.Text=string.format('%.1f s',math.ceil(timeLeft*10)/10)
+  end
+ end
+end
 local commands={{'T Summon','Summon'},{'E Attack','Attack'},{'F Follow','Follow'},{'G Defend','Defend'},{'X Retreat','Retreat'},{'B Tame','Tame'}}
 for i,a in ipairs(commands) do button(bar,a[1],UDim2.new(.158,0,0,40),UDim2.new((i-1)/6+.004,0,0,65),function() send(a[2],a[2]=='Attack' and selected or nil) end) end
 local panel=frame(gui,UDim2.new(.88,0,.72,0),UDim2.new(.06,0,.13,0));panel.Visible=false
@@ -326,5 +433,5 @@ local challenge=frame(gui,UDim2.new(.55,0,0,170),UDim2.new(.225,0,.32,0));challe
 local signature='';remote.OnClientEvent:Connect(function(kind,s) if kind=='Bond' then panel.Visible=false;bond=s;challenge.Visible=true;zone.Size=UDim2.fromScale(s.width*2,1);zone.Position=UDim2.fromScale(s.center-s.width,0);bondText.Text='Trust '..s.trust..' / '..(s.difficulty+2)..'  |  Stress '..s.stress..' / 3';return elseif kind=='BondEnd' then bond=nil;challenge.Visible=false;notify(s);return elseif kind~='State' then return end;if state and state.active~=s.active then inspected=nil end;state=s;local g=active();updateHud(s,g);if s.message then notify(s.message) end;local sig=g and (tostring(s.active)..':'..#s.creatures..':'..g.points..':'..g.level..':'..g.xp..':'..tostring(s.summoned)..':'..tostring((s.lockUntil or 0)>workspace:GetServerTimeNow())..':'..table.concat(slots(),',')) or 'empty';if sig~=signature then signature=sig;if panel.Visible then rebuild() end elseif preview and g and (not inspected or inspected==s.active) and preview.mastery~=(g.mastery or 0) then preview.mastery=g.mastery or 0;preview.info.Text=string.format('%d skill points     •     %d mastery',g.points,preview.mastery) end end)
 local mouse=P:GetMouse();mouse.Button1Down:Connect(function() local m=mouse.Target and mouse.Target:FindFirstAncestorOfClass('Model');if m and m:GetAttribute('WildIndex') then selected=m:GetAttribute('WildIndex');notify('Target: '..m.Name) end end)
 Input.InputBegan:Connect(function(i,processed) if processed then return end;local k=i.KeyCode.Name;if bond and k=='Space' then send('BondHit');return end;if k=='I' then toggle('Inventory');return elseif k=='K' then toggle('Tree');return end;local map={T=1,E=2,F=3,G=4,X=5,B=6};if map[k] then local a=commands[map[k]];send(a[2],a[2]=='Attack' and selected or nil) end;local index=({One=1,Two=2,Three=3,Four=4})[k];if index and slots()[index] then send('Power',slots()[index]) end end)
-Run.RenderStepped:Connect(function(dt) animateJournal(dt or 0);local now=workspace:GetServerTimeNow();if bond then local phase=(math.max(0,now-bond.start)*(.65+bond.difficulty*.16))%2;marker.Position=UDim2.fromScale(1-math.abs(phase-1),0) end;for i,b in ipairs(buttons) do local id=slots()[i];local a=id and (C.Nodes[id] or C.Powers[id]);local remain=id and state and math.max(0,(state.cd[id] or 0)-now) or 0;b.Text=a and (i..' · '..(a.name or id)..'\n'..(remain>0 and string.format('%.1fs',remain) or a.cost..' energy')) or i..' · Locked';b.BackgroundColor3=a and remain==0 and state.summoned and state.energy>=a.cost and C.Colors[active().element]:Lerp(Color3.fromRGB(30,40,60),.45) or Color3.fromRGB(55,60,72) end end)
+Run.RenderStepped:Connect(function(dt) animateJournal(dt or 0);local now=workspace:GetServerTimeNow();if bond then local phase=(math.max(0,now-bond.start)*(.65+bond.difficulty*.16))%2;marker.Position=UDim2.fromScale(1-math.abs(phase-1),0) end;updateSlots(now) end)
 send('Sync');task.delay(3,function() send('Sync') end)
