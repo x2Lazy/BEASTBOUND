@@ -4,25 +4,75 @@ local Tween=game:GetService("TweenService")
 local Debris=game:GetService("Debris")
 local world=workspace:WaitForChild("BeastboundRuntime")
 local rigs={}
+local frameCost=1/60
+local player=game.Players.LocalPlayer
+local light=false
+local originalShadows=game.Lighting.GlobalShadows
+player:GetAttributeChangedSignal("ReducedFX"):Connect(function()
+ light=player:GetAttribute("ReducedFX")==true
+ game.Lighting.GlobalShadows=not light and originalShadows
+end)
 local function register(m)
  if not m:IsA("Model") or not m:GetAttribute("CreatureRig") then return end
  local root=m:WaitForChild("Root",5);if not root then return end
- local r={root=root,cf=root.CFrame,parts={},phase=0,speed=0,scale=m:GetAttribute("Scale") or 1};rigs[m]=r
+ local r={form=m:GetAttribute("Form"),root=root,cf=root.CFrame,parts={},phase=0,speed=0,scale=m:GetAttribute("Scale") or 1};rigs[m]=r
  local function add(p) if p:IsA("BasePart") and p:GetAttribute("Rest") then r.parts[p]={cf=p:GetAttribute("Rest"),group=p:GetAttribute("Group")} end end
  for _,p in ipairs(m:GetChildren()) do add(p) end;m.ChildAdded:Connect(add)
 end
 world.ChildAdded:Connect(function(m) task.spawn(register,m) end);for _,m in ipairs(world:GetChildren()) do task.spawn(register,m) end
+-- Keep plate ownership on the server. Cull overlapping labels only on this client.
+local selected
+RS:WaitForChild("BeastboundCommand").OnClientEvent:Connect(function(kind,s)
+ if kind=="State" then selected=s.target end
+end)
+local function plates(camera)
+ local visible={}
+ for m,r in pairs(rigs) do
+  local id=m:GetAttribute("WildIndex")
+  local plate=id and r.root:FindFirstChild("WildHealth")
+  if not plate then continue end
+  local delta=(r.root.Position-camera.CFrame.Position).Magnitude
+  if delta>plate.MaxDistance+10 then continue end
+  local point,onScreen=camera:WorldToViewportPoint(r.root.Position+plate.StudsOffsetWorldSpace)
+  if not onScreen then plate.Enabled=false;continue end
+  local priority=id==selected and -100 or m:GetAttribute("Activity")=="Fighting" and -40 or 0
+  table.insert(visible,{gui=plate,x=point.X,y=point.Y,score=priority+delta})
+ end
+ table.sort(visible,function(a,b) return a.score<b.score end)
+ local used={}
+ for _,a in ipairs(visible) do
+  local clear=#used<4
+  for _,b in ipairs(used) do
+   if math.abs(a.x-b.x)<226 and math.abs(a.y-b.y)<55 then clear=false;break end
+  end
+  a.gui.Enabled=clear
+  if clear then table.insert(used,a) end
+ end
+end
+local nextPlate=0
 local bodies,transforms={},{}
 Run.RenderStepped:Connect(function(dt)
+ frameCost+=(math.min(dt,.09)-frameCost)*.04
  local camera=workspace.CurrentCamera
  if not camera then return end
  table.clear(bodies);table.clear(transforms)
  local now=workspace:GetServerTimeNow()
+ if now>=nextPlate then nextPlate=now+.14;plates(camera) end
  dt=math.min(dt,.1)
  for m,r in pairs(rigs) do
   if not m.Parent then rigs[m]=nil;continue end
   local target=r.root.CFrame;local old=r.cf.Position
   local distance=(target.Position-camera.CFrame.Position).Magnitude
+  if distance>(light and 135 or 245) then
+   if not r.hidden then
+    r.hidden=true
+    for p in pairs(r.parts) do if p.Parent then p.LocalTransparencyModifier=1 end end
+   end
+   continue
+  elseif r.hidden then
+   r.hidden=false;r.elapsed=.25;r.lastFar=nil
+   for p in pairs(r.parts) do if p.Parent then p.LocalTransparencyModifier=0 end end
+  end
   if distance>38 then
    local pixel=camera:WorldToViewportPoint(target.Position)
    local size=camera.ViewportSize
@@ -32,7 +82,7 @@ Run.RenderStepped:Connect(function(dt)
   end
   r.elapsed=(r.elapsed or 0)+dt
   if r.elapsed<(distance>205 and .22 or distance>96 and .12 or distance>52 and .065 or 0) then continue end
-  if distance>96 then
+  if distance>(light and 42 or frameCost>.026 and 65 or 96) then
    -- A rigid silhouette at range avoids per-joint work and shadow invalidations.
    if r.lastFar~=target then
     local base=target*CFrame.new(0,-1.7*r.scale,0)
@@ -48,6 +98,31 @@ Run.RenderStepped:Connect(function(dt)
   if (target.Position-old).Magnitude>35 then r.cf=target else r.cf=r.cf:Lerp(target,1-math.exp(-18*dt)) end
   local d=r.cf.Position-old;local speed=Vector3.new(d.X,0,d.Z).Magnitude/math.max(dt,.001);r.speed+=(math.min(speed,30)-r.speed)*(1-math.exp(-9*dt));local gait=math.clamp(r.speed/7,0,1);r.phase+=dt*r.speed*(m.Name=="Bear" and 1.24 or m.Name=="Fox" and 1.89 or 1.55)
   local sc=r.scale;local base=r.cf*CFrame.new(0,-1.7*sc,0);local age=now-(m:GetAttribute("AttackAt") or -100);local strike,shift=0,0
+  local elapsed=now-(m:GetAttribute("ReactAt") or -10)
+  local reaction=m:GetAttribute("Reaction")
+  local form=r.form
+  if form=="rabbit" then
+   local hop=math.max(0,math.sin(r.phase)) * gait
+   base*=CFrame.new(0,hop*.72*sc,0)*CFrame.Angles(.19*math.cos(r.phase)*gait,0,0)
+  elseif form=="bird" or form=="insect" or form=="dragon" then
+   local hover=form=="insect" and .55 or 0
+   base*=CFrame.new(0,(hover+gait*.83+math.sin(now*5)*(.13*gait+hover*.2))*sc,0)
+  elseif form=="lizard" or form=="turtle" then
+   base*=CFrame.Angles(0,math.sin(r.phase)*gait*.14,0)
+  end
+  if elapsed>=0 and elapsed<2 then
+   if reaction=="Dodge" then
+    local t=math.clamp(elapsed/.52,0,1)
+    base*=CFrame.new(0,math.sin(math.pi*t)*.9*sc,0)*CFrame.Angles(0,0,-.48*math.sin(math.pi*t))
+   elseif reaction=="Guard" or reaction=="Counter" then
+    local t=math.clamp(elapsed/(reaction=="Guard" and 1.85 or .59),0,1)
+    local brace=math.sin(t*math.pi)^.44
+    base*=CFrame.new(0,-.29*brace*sc,.25*brace)*CFrame.Angles(-.12*brace,0,0)
+   elseif reaction=="Ultimate" then
+    local t=math.min(elapsed/.95,1)
+    base*=CFrame.new(0,math.sin(t*math.pi)*1.2*sc,0)*CFrame.Angles(.27*math.sin(t*math.pi*2),0,0)
+   end
+  end
   local wind=m:GetAttribute("Windup") or .31
   local action=m:GetAttribute("MoveName")
   local charge,twist,rise=0,0,0
@@ -105,6 +180,8 @@ Run.RenderStepped:Connect(function(dt)
     if x and z then
      local pivot=Vector3.new(x*.72,1.8,z)*sc
      local phase=r.phase+(x*z>0 and math.pi or 0)
+     if form=="rabbit" then phase=r.phase+(z>0 and math.pi or 0)
+     elseif r.speed>10 and not m:GetAttribute("Ranger") then phase=r.phase+(z>0 and math.pi or 0)+x*.47 end
      local swing=math.sin(phase)*.56*gait
      local lift=(math.max(0,math.cos(phase))*.29*gait+(z<0 and math.max(0,rise)*1.2 or 0))*sc
      -- Counter the body's forward travel around the hip, keeping grounded paws fixed.
@@ -222,9 +299,26 @@ local function number(data)
  Debris:AddItem(anchor,.82)
 end
 RS:WaitForChild("BeastboundCommand").OnClientEvent:Connect(function(kind,data)
- if kind=="CombatNumber" then number(data)
+ if kind=="Surge" then
+  if not data.source or not data.aim or not data.source.Parent or not data.aim.Parent then return end
+  local origin=data.source.Position
+  if (workspace.CurrentCamera.CFrame.Position-origin).Magnitude>145 then return end
+  for i=1,9 do
+   local a=i*math.pi*2/9
+   local shard=piece(Vector3.new(.35,.96,.35),CFrame.new(origin+Vector3.new(math.cos(a)*5,1,math.sin(a)*5)),data.color)
+   Tween:Create(shard,TweenInfo.new(.46,Enum.EasingStyle.Quad,Enum.EasingDirection.In),{Position=origin+Vector3.yAxis*3}):Play()
+   Debris:AddItem(shard,.5)
+  end
+  task.delay(.48,function()
+   if not data.aim.Parent then return end
+   local dest=data.aim.Position
+   arc(origin+Vector3.yAxis*3,dest,data.color)
+   local orb=piece(Vector3.one*2,CFrame.new(origin+Vector3.yAxis*3),data.color,Enum.PartType.Ball)
+   fade(orb,.31,{Position=dest,Size=Vector3.one*4})
+  end)
+ elseif kind=="CombatNumber" then number(data)
  elseif kind=="Effect" then
   local camera=workspace.CurrentCamera
-  if camera and (camera.CFrame.Position-data.position).Magnitude<150 and #effects:GetChildren()<125 then effect(data) end
+  if camera and (camera.CFrame.Position-data.position).Magnitude<(light and 60 or 150) and #effects:GetChildren()<(light and 38 or 125) then effect(data) end
  end
 end)

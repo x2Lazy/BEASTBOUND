@@ -1,5 +1,24 @@
 # BEASTBOUND development notes
 
+## v0.408 · Expedition and combat
+
+### Art workflow
+
+The Blender project contains 14 body assemblies. Each numbered species uses one assembly with additional species details, coloration and procedural animation from PreviewRig and Visuals. The game reads the exported dimensions in FormProfiles. No cloud mesh IDs or uploaded animation clips are required. Blender is optional for playing.
+
+From the project root, run `blender --background --factory-startup --python-exit-code 1 --python art/build_creatures.py` to regenerate the Blender project and Luau profiles. On macOS you can use `/Applications/Blender.app/Contents/MacOS/Blender` as the executable. Back up hand edits first. The script rebuilds the scene from its tables and overwrites both files. The exporter reads position, dimensions and pitch from the tagged parts. Arbitrary sculpted geometry requires a separate mesh import workflow.
+
+### Runtime
+
+- Reactions are server-timed and respect player state, cooldowns and energy. Dodge, Guard and Counter use 12, 15 and 10 energy respectively. Ultimate checks range and sight at cast and impact. The Titan gains Twin Quake at 65% health and Tempest at 30%. Friendly practice duels retain their own rules.
+- The guide, journal and live animals share body profiles. Gait, airborne motion, guard, roll and cast poses run on the client. Wild plates prioritize the target and avoid overlapping each other.
+- The atlas derives its contour lines from the terrain height function. Seven scenery landmarks also appear on the local map. A client-side effects option reduces rendering work. Player collection data is omitted from periodic resource updates.
+- Foreground Studio camp samples varied around 40–51 FPS with lower samples in the 30s. Background samples were often about 15 FPS even when looking away from the world. These are short observations on one Mac. There is no verified sustained 60 FPS result.
+
+### Checks and remaining work
+
+Studio constructed previews for all 60 species. A save-free fight exercised both phase transitions, timed counters and the ultimate. The terrain map and Light switch were checked in Play mode. Recheck performance on mobile, crowded servers and longer sessions. Test persistence separately before publication. An existing Studio asset warning mentions 203785492, which is absent from the game scripts.
+
 ## v0.407 · Ecosystem and guild
 
 - **Population.** The 60-species roster now starts with 117 individuals including 35 camp animals and 15 animals along ranger routes. Each family has two adults and a juvenile, with a two-member pack nearby. Level 1–3 animals remain peaceful on approach. Player combat and bonding take priority over background hunts. Predator catches are nonlethal and grant no player experience.

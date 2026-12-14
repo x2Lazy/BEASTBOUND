@@ -1,4 +1,14 @@
 local C={}
+C.Reactions={
+ Dodge={key="Z",cost=12,cd=3.2,window=.52},
+ Guard={key="C",cost=15,cd=5,window=1.85},
+ Counter={key="V",cost=10,cd=4,window=.59},
+ Ultimate={key="U",cost=0,cd=14,window=.95},
+}
+C.Advantage={Fire="Nature",Nature="Lightning",Lightning="Ice",Ice="Fire"}
+function C.matchup(a,b)
+ return C.Advantage[a]==b and 1.25 or C.Advantage[b]==a and .8 or 1
+end
 C.Elements={"Fire","Ice","Lightning","Nature"}
 C.Colors={Fire=Color3.fromRGB(255,110,45),Ice=Color3.fromRGB(100,210,255),Lightning=Color3.fromRGB(255,220,70),Nature=Color3.fromRGB(100,235,130)}
 C.Bestiary=require(script.Parent:WaitForChild("Bestiary"))

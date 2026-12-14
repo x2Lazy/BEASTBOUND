@@ -10,6 +10,8 @@ A.zones={
  {name="The Wildlands",short="Wildlands",x=490,z=28,level="30 – 45",music=1845205138,amb=9112777914,color=0x97763C},
  {name="Battleground",short="Arena",x=400,z=400,level="Arena",music=1837301451,amb=9119562843,color=0x985857},
 }
+A.landmarks={"Oakheart Mill","Briar Lookout","Moon Gate","Frost Needles","Sun Court","Ochre Arch","Ember Gate"}
+A.offsets={{44,86},{-34,-41},{-16,52},{62,22},{-53,10},{35,-47},{-80,9}}
 A.camps={
  {name="Lantern Green",x=-39,z=88,tint="E3A154",family="Hare",hunter="Wolf"},
  {name="Briar Rest",x=-312,z=74,tint="9FC65A",family="Stag",hunter="Lynx"},

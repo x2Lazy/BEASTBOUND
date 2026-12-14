@@ -2,6 +2,19 @@
 
 A creature-taming adventure built in Roblox Studio. Explore Oakheart and six surrounding habitats, bond with wild beasts, develop their powers and challenge traveling rangers.
 
+## v0.408 · Combat and exploration
+
+Build resonance by dealing damage, guarding and countering. Match Fire against Nature, Nature against Lightning, Lightning against Ice or Ice against Fire for a 25% bonus. Reversing a matchup reduces damage by 20%. Press **M** to see topographic contours, discover landmarks and switch **Effects** between Full and Light. Light mode reduces particles, distant actors, animation detail and shadows for this client session.
+
+| Key | Companion action |
+| --- | --- |
+| Z | Dodge sideways during an incoming strike |
+| C | Guard for 1.85 seconds |
+| V | Counter just before impact |
+| U | Spend 100 resonance on an elemental ultimate against your current target |
+
+See the [editable Blender assemblies](art/BEASTBOUND-forms.blend), [export script](art/build_creatures.py) and [Figma design](https://www.figma.com/design/w0ZE15aWqgNv0OLzP9Wgg3?node-id=2-2). Figma access follows the file's own sharing settings.
+
 ## v0.407 · Field assignments
 
 Open **M** to find colored camp diamonds and moving ranger dots. Talk to a ranger with **Q** and choose **Quest**. Follow the gold marker to the camp, check its supply sign with **R** or observe the requested species, then return to the same ranger and choose **Collect**. Bring a bonded companion to receive skill points. Friendly matches and assignments build trust.
@@ -34,5 +47,5 @@ Find a level 1–3 animal near Oakheart. Dismiss your companion, stand within 12
 
 ## Development notes
 
-- [Field systems and testing](DEVELOPMENT.md) covers the v0.407 and v0.406 changes, code layout and remaining checks.
+- [Field systems and testing](DEVELOPMENT.md) covers the v0.408 update and earlier changes, code layout and remaining checks.
 - [Bestiary](src/shared/Bestiary.luau) defines all 60 species. [Atlas](src/shared/Atlas.luau) defines regional boundaries, waystones and sound references.

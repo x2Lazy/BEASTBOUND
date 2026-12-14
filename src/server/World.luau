@@ -1,6 +1,7 @@
 local W={}
 function W.build(origin,parent)
  require(script.Parent.Landscape).build(parent)
+ require(script.Parent.Landmarks)(parent)
  origin+=Vector3.new(0,.65,0)
  local rng=Random.new(9123)
  local function p(name,size,pos,color,material,shape) local a=Instance.new(shape or "Part");a.Name=name;a.Size=size;a.Position=origin+pos;a.Anchored=true;a.Color=color;a.Material=material or Enum.Material.Grass;a.Parent=parent;return a end
@@ -118,7 +119,7 @@ function W.build(origin,parent)
  end
  local villageCamp=require(game.ReplicatedStorage.BeastboundShared.Atlas).camps[1]
  local function outsideCamp(x,z)
-  return (x-villageCamp.x)^2+(z-villageCamp.z)^2>28^2
+  return (x-44)^2+(z-86)^2>18^2 and (x-villageCamp.x)^2+(z-villageCamp.z)^2>28^2
  end
  for i=1,64 do
   local a=i*2.4

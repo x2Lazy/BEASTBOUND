@@ -4,7 +4,7 @@ local remote=RS:WaitForChild('BeastboundCommand');local shared=RS:WaitForChild('
 local gui=Instance.new('ScreenGui');gui.Name='BeastboundHUD';gui.ResetOnSpawn=false;gui.Parent=P:WaitForChild('PlayerGui')
 local state,bond,selected,chosen,slot=nil,nil,nil,nil,1
 local function send(a,b) remote:FireServer(a,b) end
-local function style(o,color) o.BackgroundColor3=color or Color3.fromRGB(16,30,46);local c=Instance.new('UICorner');c.CornerRadius=UDim.new(0,9);c.Parent=o;local st=Instance.new('UIStroke');st.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;st.Color=Color3.fromRGB(12,18,29);st.Thickness=1;st.Color=Color3.fromRGB(73,99,120);st.Parent=o
+local function style(o,color) o.BackgroundColor3=color or Color3.fromHex("142932");local c=Instance.new('UICorner');c.CornerRadius=UDim.new(0,9);c.Parent=o;local st=Instance.new('UIStroke');st.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;st.Color=Color3.fromRGB(12,18,29);st.Thickness=1;st.Color=Color3.fromRGB(73,99,120);st.Parent=o
  if o:IsA('TextButton') then
   local grad=Instance.new('UIGradient',o)
   grad.Color=ColorSequence.new(Color3.new(1,1,1),Color3.fromRGB(190,207,230));grad.Rotation=90
@@ -16,21 +16,25 @@ local function style(o,color) o.BackgroundColor3=color or Color3.fromRGB(16,30,4
  end end
 local function frame(parent,size,pos,color) local f=Instance.new('Frame');f.Size=size;f.Position=pos;style(f,color);f.Parent=parent;return f end
 local function label(parent,t,size,pos) local l=Instance.new('TextLabel');l.Size=size;l.Position=pos;l.BackgroundTransparency=1;l.Text=t;l.TextColor3=Color3.new(1,1,1);l.Font=Enum.Font.GothamBold;l.TextScaled=true;l.TextWrapped=true;l.Parent=parent;return l end
-local function button(parent,t,size,pos,fn,color) local b=Instance.new('TextButton');b.Size=size;b.Position=pos;b.Text=t;b.TextColor3=Color3.new(1,1,1);b.Font=Enum.Font.GothamBold;b.TextScaled=true;b.TextWrapped=true;Instance.new('UITextSizeConstraint',b).MaxTextSize=18;style(b,color or Color3.fromRGB(37,62,84));b.Parent=parent;b.Activated:Connect(fn);return b end
+local function button(parent,t,size,pos,fn,color) local b=Instance.new('TextButton');b.Size=size;b.Position=pos;b.Text=t;b.TextColor3=Color3.new(1,1,1);b.Font=Enum.Font.GothamBold;b.TextScaled=true;b.TextWrapped=true;Instance.new('UITextSizeConstraint',b).MaxTextSize=18;style(b,color or Color3.fromHex("21404A"));b.Parent=parent;b.Activated:Connect(fn);return b end
 local function active() return state and state.creatures[state.active] end
 local function slots() local g=active();return g and (g.slots or {'Bolt','Burst','Mend','Rush'}) or {} end
 -- Companion HUD. Keep every displayed stat tied to the latest server snapshot.
-local ink=Color3.fromRGB(15,24,39)
-local gold=Color3.fromRGB(243,199,118)
-local frost=Color3.fromRGB(182,209,225)
-local hud=frame(gui,UDim2.fromOffset(316,118),UDim2.fromOffset(14,12),ink)
+local ink=Color3.fromHex("0C1921")
+local gold=Color3.fromHex("F4CD86")
+local frost=Color3.fromHex("A6C5CA")
+local hud=frame(gui,UDim2.fromOffset(316,174),UDim2.fromOffset(14,12),ink)
 hud.Name='Companion'
 local function edge(o,color)
  local stroke=o:FindFirstChildOfClass('UIStroke')
  stroke.Thickness=1
  stroke.Color=color
 end
-edge(hud,gold)
+local card=Color3.fromHex("142932")
+local sea=Color3.fromHex("70E8BD")
+local rim=Color3.fromHex("35535C")
+hud.BackgroundColor3=card
+edge(hud,rim)
 local function caption(parent,t,x,y,w,h,size,color)
  local l=label(parent,t,UDim2.fromOffset(w,h),UDim2.fromOffset(x,y))
  l.TextScaled=false
@@ -39,52 +43,64 @@ local function caption(parent,t,x,y,w,h,size,color)
  l.TextXAlignment=Enum.TextXAlignment.Left
  return l
 end
-local crest=frame(hud,UDim2.fromOffset(28,28),UDim2.fromOffset(21,15),ink)
+local tag=caption(hud,"COMPANION    /    01",17,8,282,17,11,frost)
+local crest=frame(hud,UDim2.fromOffset(28,28),UDim2.fromOffset(268,36),ink)
 crest.Rotation=45
 edge(crest,gold)
-local letter=caption(hud,'B',15,9,40,40,21,gold)
+local letter=caption(hud,'B',262,30,40,40,21,gold)
 letter.TextXAlignment=Enum.TextXAlignment.Center
-local title=caption(hud,'BEASTBOUND',66,6,240,25,18,Color3.new(1,1,1))
-local sub=caption(hud,'COMPANION JOURNAL',66,30,240,16,11,gold)
-local hint=caption(hud,'Find a wild beast nearby.\nPress B to start bonding.',18,54,286,52,14,frost)
+local title=caption(hud,'BEASTBOUND',17,25,230,28,21,Color3.fromHex('FFF4DA'))
+local sub=caption(hud,'COMPANION JOURNAL',18,54,240,16,11,gold)
+local hint=caption(hud,'Find a wild beast nearby.\nPress B to start bonding.',18,74,286,42,14,frost)
 local function meter(name,y,color)
- local rail=frame(hud,UDim2.fromOffset(280,22),UDim2.fromOffset(18,y),Color3.fromRGB(33,46,64))
- rail.Name=name
- edge(rail,Color3.fromRGB(60,79,99))
- rail.Visible=false
- local fill=Instance.new('Frame')
- fill.Name='Fill'
- fill.BackgroundColor3=color
- fill.BorderSizePixel=0
- fill.Parent=rail
- Instance.new('UICorner',fill).CornerRadius=UDim.new(0,8)
- local gradient=Instance.new('UIGradient',fill)
- gradient.Color=ColorSequence.new(Color3.fromRGB(155,175,185),Color3.new(1,1,1))
- local value=caption(rail,'',10,0,260,22,12,Color3.new(1,1,1))
- value.TextStrokeTransparency=.5
+ local rail=frame(hud,UDim2.fromOffset(280,6),UDim2.fromOffset(18,y+16),rim)
+ edge(rail,rim)
+ local fill=Instance.new('Frame',rail);fill.BorderSizePixel=0;fill.BackgroundColor3=color
+ Instance.new('UICorner',fill)
+ local key=caption(hud,name,18,y,126,13,10,frost)
+ local value=caption(hud,'',142,y,156,13,11,color)
+ value.TextXAlignment=Enum.TextXAlignment.Right
+ local last,tween
  return function(show,current,maximum)
-  rail.Visible=show
+  rail.Visible=show;key.Visible=show;value.Visible=show
   if not show then return end
-  fill.Size=UDim2.fromScale(math.clamp(current/math.max(1,maximum),0,1),1)
-  value.Text=string.format('%s    %d / %d',name,current,maximum)
+  local ratio=math.clamp(current/math.max(1,maximum),0,1)
+  if ratio~=last then
+   if tween then tween:Cancel() end
+   if last then
+    tween=game:GetService('TweenService'):Create(fill,TweenInfo.new(.19,Enum.EasingStyle.Quad),{Size=UDim2.fromScale(ratio,1)})
+    tween:Play()
+   else fill.Size=UDim2.fromScale(ratio,1) end
+   last=ratio
+  end
+  value.Text=name=='RESONANCE' and math.floor(current)..'%' or math.floor(current)..' / '..maximum
  end
 end
-local health=meter('HEALTH',55,Color3.fromRGB(40,165,121))
-local stamina=meter('ENERGY',83,Color3.fromRGB(47,135,214))
+local health=meter('VITALITY',76,sea)
+local stamina=meter('ENERGY',107,Color3.fromHex('66C4F4'))
+local resonance=meter('RESONANCE',138,gold)
 local function updateHud(s,g)
  local live=g~=nil and s.summoned==true
  local accent=g and C.Colors[g.element] or gold
+ hud.Size=UDim2.fromOffset(316,live and 174 or 123)
+ tag.Text=g and string.format('COMPANION    /    %02d',s.active) or 'BEASTBOUND     /     EXPEDITION'
  edge(crest,accent)
  letter.TextColor3=accent
  letter.Text=g and g.species:sub(1,1) or 'B'
  title.Text=g and (C.Bestiary.title(g)..'   /   Lv. '..g.level) or 'BEASTBOUND'
  sub.Text=g and string.upper(g.element..'   •   '..(live and s.mode or 'Dismissed')) or 'FIRST COMPANION'
  hint.Text=g and 'Press T to summon your companion.' or 'Approach a beginner beast.\nPress B to tame, then repeat the calls.'
+ if live and s.opponent then
+  local mult=C.matchup(g.element,s.opponent)
+  sub.Text=string.upper(g.element..'   /   '..s.opponent)..(mult>1 and '   +25%' or mult<1 and '   −20%' or '   EVEN')
+  sub.TextColor3=mult>1 and sea or mult<1 and Color3.fromHex("FF896C") or gold
+ else sub.TextColor3=gold end
  hint.Visible=not live
+ resonance(live,s.resonance or 0,100)
  health(live,s.hp,s.maxhp)
  stamina(live,s.energy,100)
 end
-local notice=label(gui,'',UDim2.new(.8,0,0,25),UDim2.new(.1,0,0,138))
+local notice=label(gui,'',UDim2.new(.48,0,0,25),UDim2.new(.1,0,0,138))
 notice.TextStrokeTransparency=.25
 local messageId=0
 local function notify(message)
@@ -98,6 +114,16 @@ bar.AnchorPoint=Vector2.new(.5,1)
 edge(bar,gold)
 local limit=Instance.new('UISizeConstraint',bar)
 limit.MaxSize=Vector2.new(840,112)
+local reactions=frame(bar,UDim2.new(1,0,0,41),UDim2.fromOffset(0,-47),ink)
+edge(reactions,rim)
+local reactionKeys={}
+local reactionButtons={}
+for i,name in ipairs({'Dodge','Guard','Counter','Ultimate'}) do
+ local spec=C.Reactions[name]
+ reactionKeys[spec.key]=name
+ local b=button(reactions,'',UDim2.new(.25,-7,1,-8),UDim2.new((i-1)*.25,4,0,4),function() send('React',name) end,card)
+ b.Name=name;edge(b,rim);reactionButtons[name]=b
+end
 local buttons={}
 -- Paths on a 24-unit canvas keep the ability glyphs usable without asset downloads.
 local paths={
@@ -172,6 +198,17 @@ for i=1,4 do
 end
 local function updateSlots(now)
  local g=active()
+ reactions.Visible=state~=nil and state.summoned
+ if reactions.Visible then
+  for name,b in pairs(reactionButtons) do
+   local spec=C.Reactions[name]
+   local left=math.max(0,(state.cd[name] or 0)-now)
+   local ready=left<=0 and state.energy>=spec.cost and (name~="Ultimate" or (state.resonance or 0)>=100)
+   b.BackgroundColor3=ready and (name=="Ultimate" and gold or card) or ink
+   b.TextColor3=ready and (name=="Ultimate" and ink or sea) or frost
+   b.Text=spec.key.."   "..(left>0 and string.format("%.1fs",left) or name)
+  end
+ end
  local equipped=slots()
  for i,item in ipairs(buttons) do
   local id=equipped[i]
@@ -616,10 +653,10 @@ local function layout()
  for _,obj in gui:GetChildren() do
   if obj:IsA('TextButton') and obj.Name~='Trail' then
    local journal=obj.Text=='I Journal'
-   obj.Position=UDim2.new(1,journal and -210 or -105,0,narrow and math.ceil(118*scale.Scale)+20 or 15)
+   obj.Position=UDim2.new(1,journal and -210 or -105,0,narrow and math.ceil(174*scale.Scale)+20 or 15)
   end
  end
- notice.Position=UDim2.new(.1,0,0,math.ceil(118*scale.Scale)+(narrow and 60 or 18))
+ notice.Position=UDim2.new(.26,0,0,math.ceil(174*scale.Scale)+(narrow and 60 or 18))
 end
 gui:GetPropertyChangedSignal('AbsoluteSize'):Connect(layout)
 layout()
@@ -717,6 +754,7 @@ local function trail(now)
  lastScan=now
  local empty=state and not active() and not panel.Visible and not bond
  finder.Visible=empty==true
+ if gui:GetAttribute('Talking') then bar.Visible=false;finder.Visible=false;return end
  if empty then
   bar.Visible=false
   local root=P.Character and P.Character:FindFirstChild('HumanoidRootPart')
@@ -753,7 +791,7 @@ local function warnPlayer(data)
  threat=data
  data.start=workspace:GetServerTimeNow()
  warning.Visible=true
- warnText.Text=string.upper(data.name)..'    /    X  RETREAT'
+ warnText.Text=string.upper(data.name)..'   /   Z  DODGE    C  GUARD    V  COUNTER'
  local disc=Instance.new('Part')
  disc.Name='DangerZone'
  disc.Shape=Enum.PartType.Cylinder
@@ -796,13 +834,14 @@ local function ranger(kind,data)
   end,i==1 and Color3.fromRGB(30,115,104) or nil)
  end
 end
-local tracking=frame(gui,UDim2.fromOffset(287,69),UDim2.fromOffset(15,142),ink)
-tracking.Name="FieldAssignment";tracking.Visible=false;edge(tracking,gold)
+local tracking=frame(gui,UDim2.fromOffset(302,76),UDim2.fromOffset(15,196),card)
+tracking.Name="FieldAssignment";tracking.Visible=false;edge(tracking,rim)
 local jobTitle=field(tracking,'',.04,.07,.92,.27,gold,13)
 local jobBody=field(tracking,'',.04,.37,.92,.55,frost,14)
 local taskActive=false
 local signature=''
 remote.OnClientEvent:Connect(function(kind,s)
+ if kind=='Tactic' then notify(s);return end
  if kind=='FieldTask' then
   taskActive=s and true or false
   if s then
@@ -821,6 +860,11 @@ remote.OnClientEvent:Connect(function(kind,s)
  elseif kind=='Warning' then warnPlayer(s);return
  elseif kind=='SkillCue' then notify(s.species..'   /   '..s.text);return
  elseif kind~='State' then return end
+ if not s.creatures then
+  if not state then send('Sync');return end
+  s.creatures=state.creatures
+  if s.creatures[s.active] then s.creatures[s.active].mastery=s.mastery end
+ end
  if state and state.active~=s.active then inspected=nil end;state=s;local g=active();updateHud(s,g);if s.message then notify(s.message) end;local sig=g and (tostring(s.active)..':'..#s.creatures..':'..g.points..':'..g.level..':'..g.xp..':'..tostring(g.path)..':'..tostring(s.summoned)..':'..tostring((s.lockUntil or 0)>workspace:GetServerTimeNow())..':'..table.concat(slots(),',')) or 'empty';if sig~=signature then signature=sig;if panel.Visible then rebuild() end elseif preview and preview.info and g and (not inspected or inspected==s.active) and preview.mastery~=(g.mastery or 0) then preview.mastery=g.mastery or 0;preview.info.Text=string.format('%d skill points     •     %d mastery',g.points,preview.mastery) end end)
 local mouse=P:GetMouse();mouse.Button1Down:Connect(function() if conversation.Visible or bond or panel.Visible or gui:GetAttribute("MapOpen") then return end;local m=mouse.Target and mouse.Target:FindFirstAncestorOfClass('Model');if m and m:GetAttribute('WildIndex') then selected=m:GetAttribute('WildIndex');notify('Target: '..m.Name) end end)
 Input.InputBegan:Connect(function(i,processed) if processed or conversation.Visible or gui:GetAttribute("MapOpen") then return end;local k=i.KeyCode.Name;if bond then
@@ -828,9 +872,10 @@ Input.InputBegan:Connect(function(i,processed) if processed or conversation.Visi
   local i=({One=1,Two=2,Three=3})[k]
   if i then answer(i) end
   return
- end;if k=='J' then toggle('Guide');return elseif k=='I' then toggle('Inventory');return elseif k=='K' then toggle('Tree');return end;local map={T=1,E=2,F=3,G=4,X=5,B=6};if map[k] then local a=commands[map[k]];send(a[2],a[2]=='Attack' and selected or nil) end;local index=({One=1,Two=2,Three=3,Four=4})[k];if index and slots()[index] then send('Power',slots()[index]) end end)
+ end;if reactionKeys[k] and not panel.Visible then send('React',reactionKeys[k]);return end;if k=='J' then toggle('Guide');return elseif k=='I' then toggle('Inventory');return elseif k=='K' then toggle('Tree');return end;local map={T=1,E=2,F=3,G=4,X=5,B=6};if map[k] then local a=commands[map[k]];send(a[2],a[2]=='Attack' and selected or nil) end;local index=({One=1,Two=2,Three=3,Four=4})[k];if index and slots()[index] then send('Power',slots()[index]) end end)
+local refreshAt=0
 Run.RenderStepped:Connect(function(dt)
- tracking.Visible=taskActive and not panel.Visible and not conversation.Visible and not bond and not threat
+ tracking.Visible=gui.AbsoluteSize.Y>520 and taskActive and not panel.Visible and not conversation.Visible and not bond and not threat
  animateJournal(dt or 0);local now=workspace:GetServerTimeNow();trail(now);if bond then trial(now) end
  if threat then
   local left=threat.at-now
@@ -838,5 +883,5 @@ Run.RenderStepped:Connect(function(dt)
   countdown.Position=UDim2.new(0,0,1,-4)
   if left<=0 then threat=nil;warning.Visible=false end
  end
- updateSlots(now) end)
+ if bar.Visible and now>=refreshAt then refreshAt=now+.066;updateSlots(now) end end)
 send('Sync');task.delay(3,function() send('Sync') end)

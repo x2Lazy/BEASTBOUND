@@ -38,6 +38,8 @@ game:GetService("RunService").Heartbeat:Connect(function(dt)
  local pos=root.Position
  cloud.Position=pos+Vector3.new(-3,28,0)
  local wet=workspace:GetAttribute("Weather")=="Rain"
+ local reduced=player:GetAttribute("ReducedFX")
+ drops.Rate=reduced and 65 or 330
  if check>.26 then
   check=0
   local cast=RaycastParams.new();cast.FilterType=Enum.RaycastFilterType.Exclude
@@ -45,6 +47,10 @@ game:GetService("RunService").Heartbeat:Connect(function(dt)
   drops.Enabled=wet and not workspace:Raycast(pos,Vector3.yAxis*31,cast)
  end
  for i,b in ipairs(blades) do
+  if reduced and i>32 then
+   if b.base then b.base=nil;b.p.Transparency=1 end
+   continue
+  end
   if not b.base or (pos-b.base).Magnitude>40 then
    local point=pos+Vector3.new(rng:NextNumber(-25,25),15,rng:NextNumber(-25,25))
    local hit=workspace:Raycast(point,Vector3.yAxis*-40,params)

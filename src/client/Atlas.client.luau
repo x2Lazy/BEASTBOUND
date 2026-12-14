@@ -9,7 +9,7 @@ screen.Name="VerdantAtlas"
 screen.ResetOnSpawn=false
 screen.DisplayOrder=4
 local V,U,D=Vector2.new,UDim2.fromScale,UDim2.fromOffset
-local ink,cream,gold,sea=Color3.fromHex("0c1b2b"),Color3.fromHex("f5edd4"),Color3.fromHex("edc177"),Color3.fromHex("67ebcd")
+local ink,cream,gold,sea=Color3.fromHex("0C1921"),Color3.fromHex("FFF4DA"),Color3.fromHex("F4CD86"),Color3.fromHex("70E8BD")
 local function box(parent,name,pos,size,color,kind)
  local f=Instance.new(kind or "Frame")
  f.Name=name;f.BackgroundColor3=color;f.BorderSizePixel=0;f.Position=pos;f.Size=size;f.Parent=parent
@@ -80,15 +80,21 @@ local function paint(host)
   local l=patch((x+xx)*.5,(z+zz)*.5,math.sqrt(dx*dx+dz*dz)+width*.45,width,c)
   l.Rotation=math.deg(math.atan2(dz,dx))
  end
- local land={"76613A","264F41","205758","485A6D","614E3E","735737","5C3939"}
+ local land={"735229","1D483B","174856","354C69","634637","765533","512E45"}
  local tint={"967742","386550","29726D","596E82","795F45","8B693C","77474A"}
  patch(-310,-473,980,654,land[3]);patch(-310,17,980,326,land[2]);patch(-310,490,980,620,land[5])
  patch(490,-467.5,620,665,land[4]);patch(490,42.5,620,355,land[6]);patch(490,510,620,580,land[7])
  local rng=Random.new(411)
- for j=1,78 do
+ for j=1,54 do
   local x,z=rng:NextNumber(-730,730),rng:NextNumber(-735,735)
   local id=A.region(x,z)
-  ellipse(x,z,rng:NextNumber(75,195),rng:NextNumber(70,145),tint[id])
+  local h,water=A.sample(x,z)
+  if water>12 and h>5 then
+   local w=math.clamp(65+h*2,64,190)
+   local shape=patch(x,z,w,w*.65,tint[id])
+   shape.BackgroundTransparency=.4;shape.Rotation=math.noise(x/110,z/110)*66
+   Instance.new("UICorner",shape).CornerRadius=UDim.new(.46,0)
+  end
  end
  for i=1,7 do
   patch(-800+200*i,0,1.8,1600,"EFE8B5").BackgroundTransparency=.89
@@ -100,6 +106,9 @@ local function paint(host)
   if id==4 then
    local peak=label(layer,"▲",coords(x,z),U(.056,.054),Color3.fromHex("9EB4C3"),32)
    peak.AnchorPoint=V(.5,.5);peak.TextTransparency=.25
+  elseif id==5 or id==6 or id==7 then
+   local tile=label(layer,id==5 and "III" or id==6 and "~" or "◆",coords(x,z),U(.038,.03),Color3.fromHex(id==7 and "E59692" or "EAB777"),18)
+   tile.AnchorPoint=V(.5,.5);tile.TextTransparency=.49
   elseif id==2 or id==3 then
    for a=-1,1 do
     local symbol=label(layer,"♠",coords(x+a*24,z+math.abs(a)*18),U(.027,.026),Color3.fromHex("91D1A7"),17)
@@ -124,6 +133,14 @@ local function paint(host)
   patch(A.river(z),z,92,17,"543B2E")
   patch(A.river(z),z,92,9,"E1B974")
  end
+ for i,c in ipairs(A.camps) do
+  local center=A.zones[i]
+  for j=1,5 do
+   local t=j/6
+   local x,z=c.x+(center.x-c.x)*t,c.z+(center.z-c.z)*t
+   ellipse(x,z,6,6,"FFDA97")
+  end
+ end
  for _,c in A.caves do
   local mark=label(layer,"?",coords(c[1],c[2]),U(.039,.039),gold,16)
   mark.AnchorPoint=V(.5,.5);mark.TextStrokeTransparency=.4
@@ -131,6 +148,10 @@ local function paint(host)
 end
 paint(main)
 paint(localMap)
+task.defer(function()
+ local draw=require(script.Parent:WaitForChild("Relief"))
+ draw(main)
+end)
 local camps,actors={},{}
 local objective
 local markers={}
@@ -138,25 +159,43 @@ local ways,relics={},{}
 local selected=1
 local waypoint
 local title=label(panel,"VERDANT KINGDOM",U(.65,.075),U(.33,.05),gold,15)
-local subtitle=label(panel,"",U(.65,.16),U(.33,.135),cream,26)
-local range=label(panel,"",U(.65,.31),U(.33,.05),sea,14)
-local hint=label(panel,"",U(.66,.4),U(.31,.13),cream,14)
-local status=label(panel,"",U(.65,.54),U(.33,.075),gold,13)
+local subtitle=label(panel,"",U(.65,.125),U(.33,.094),cream,26)
+local range=label(panel,"",U(.65,.228),U(.33,.045),sea,14)
+local hint=label(panel,"",U(.66,.275),U(.31,.049),cream,14)
+local status=label(panel,"",U(.65,.545),U(.33,.073),gold,13)
 local counter=label(panel,"",U(.65,.9),U(.33,.05),gold,12)
+local lines={}
+for i,key in ipairs({"FIELD CAMP","HERD","PACK","AFTER DARK"}) do
+ local yy=.337+(i-1)*.05
+ local l=label(panel,key,U(.659,yy),U(.12,.04),Color3.fromHex("A6C5CA"),11)
+ l.TextXAlignment=Enum.TextXAlignment.Left
+ local v=label(panel,"",U(.78,yy),U(.184,.04),cream,13)
+ v.TextXAlignment=Enum.TextXAlignment.Right;lines[i]=v
+end
 local function show(id)
+ local site=A.camps[id]
+ lines[1].Text=site.name;lines[2].Text=site.family;lines[3].Text=site.hunter
+ lines[4].Text=({[2]="Moonlit Owl",[3]="Moonlit Mothwing",[7]="Moonlit Raven"})[id] or "Camp shelter"
  selected=id
  local zone=A.zones[id]
  subtitle.Text=zone.name
  range.Text=id==1 and "SANCTUARY" or id==7 and "ARENA" or "LEVELS  "..zone.level
  hint.Text=id==1 and "Return to the market and the village gates." or
   (ways[tostring(id)] and "Waystone attuned. Travel when out of combat." or "Visit the beacon to unlock this route.")
- status.Text=""
+ status.Text=A.landmarks[id]
  local n=0;for _ in pairs(relics) do n+=1 end
  counter.Text=n.." / 3  RELICS     •     NORTH ↑"
  for i,b in ipairs(markers) do
   b.BackgroundColor3=i==id and gold or (i==1 or ways[tostring(i)]) and sea or ink
  end
 end
+local perf=action(panel,"Effects   /   Full",U(.67,.85),U(.29,.045),Color3.fromHex("21404A"),function()
+ player:SetAttribute("ReducedFX",not player:GetAttribute("ReducedFX"))
+end)
+local text=perf:FindFirstChildOfClass("TextLabel")
+player:GetAttributeChangedSignal("ReducedFX"):Connect(function()
+ text.Text=player:GetAttribute("ReducedFX") and "Effects   /   Light" or "Effects   /   Full"
+end)
 local legend=label(panel,"◆  CAMP     •     ●  RANGER",U(.65,.025),U(.28,.037),sea,12)
 local function toggle(open)
  if hud:GetAttribute("Talking") or hud:GetAttribute("Bonding") then return end
@@ -200,6 +239,14 @@ end
 local taskPin=label(main,"!",U(.5,.5),D(25,28),gold,23)
 taskPin.ZIndex=6;taskPin.AnchorPoint=V(.5,1);taskPin.TextStrokeTransparency=.05;taskPin.Visible=false
 local taskDot=dot(radar,"Task",U(.5,.5),10,gold);taskDot.Visible=false;taskDot.ZIndex=4
+for i,offset in ipairs(A.offsets) do
+ local z=A.zones[i]
+ local pos=coords(z.x+offset[1],z.z+offset[2])
+ local glyph=label(localMap,"▲",pos,D(19,19),gold,16)
+ glyph.AnchorPoint=V(.5,.5)
+ local title=label(localMap,A.landmarks[i],pos+UDim2.fromOffset(0,7),D(89,14),cream,10)
+ title.AnchorPoint=V(.5,0);title.TextStrokeTransparency=.18
+end
 local function observe(m)
  if not m:GetAttribute("Ranger") then return end
  local button=box(main,m.Name,U(.5,.5),D(8,8),sea,"TextButton")
@@ -233,8 +280,8 @@ action(panel,"Travel",U(.66,.64),U(.31,.09),Color3.fromHex("216a65"),function()
  if selected~=1 and not ways[tostring(selected)] then status.Text="Discover this waystone first";return end
  remote:FireServer("Travel",selected)
 end)
-action(panel,"Pin",U(.66,.755),U(.145,.084),Color3.fromHex("435473"),function()
- local v=A.zones[selected];mark(V(v.x,v.z));status.Text="Route pinned"
+action(panel,"Pin camp",U(.66,.755),U(.145,.084),Color3.fromHex("435473"),function()
+ local v=A.camps[selected];mark(V(v.x,v.z));status.Text=v.name.." pinned"
 end)
 action(panel,"Clear",U(.825,.755),U(.145,.084),Color3.fromHex("435473"),function() mark(nil);status.Text="" end)
 action(panel,"×",U(.932,.012),U(.05,.058),ink,function() toggle(false) end)
