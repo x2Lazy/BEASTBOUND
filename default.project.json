@@ -1,0 +1,1 @@
+{"name":"BEASTBOUND","tree":{"$className":"DataModel","ReplicatedStorage":{"BeastboundShared":{"$path":"src/shared"}},"ServerScriptService":{"BeastboundServer":{"$path":"src/server"}},"StarterPlayer":{"StarterPlayerScripts":{"BeastboundClient":{"$path":"src/client"}}}}}
