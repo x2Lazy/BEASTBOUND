@@ -62,6 +62,7 @@ local function actor(ctx,id,pos)
  l.Size=UDim2.fromScale(1,1);l.TextColor3=Color3.new(1,1,1);l.BackgroundColor3=dark
  l.BackgroundTransparency=.16;l.TextSize=13;l.Font=Enum.Font.GothamBold;l.TextWrapped=true
  Instance.new("UICorner",l)
+ require(game.ReplicatedStorage.BeastboundShared.Filigree).plate(l,Color3.fromHex("F4CD86"))
  local prompt=Instance.new("ProximityPrompt",root)
  prompt.ActionText="Talk";prompt.ObjectText=m.Name;prompt.KeyboardKeyCode=Enum.KeyCode.Q
  prompt.MaxActivationDistance=11;prompt.RequiresLineOfSight=false

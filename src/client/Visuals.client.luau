@@ -4,9 +4,35 @@ local Tween=game:GetService("TweenService")
 local Debris=game:GetService("Debris")
 local world=workspace:WaitForChild("BeastboundRuntime")
 local rigs={}
+local light=game.Players.LocalPlayer:GetAttribute("ReducedFX")==true
+local Carving=require(RS:WaitForChild("BeastboundShared"):WaitForChild("Carving"))
+local detailFolder=Instance.new("Folder",workspace)
+detailFolder.Name="LocalWildlife"
+local function drop(r)
+ if not r.detail then return end
+ r.detail:Destroy();r.detail=nil;r.full=nil;r.elapsed=.25;r.lastFar=nil
+ for p in pairs(r.parts) do if p.Parent then p.LocalTransparencyModifier=0 end end
+end
+-- Rank in batches and admit one new assembly per frame to bound creation work.
+local function rank(camera)
+ local candidates={}
+ local radius=light and 24 or 48
+ for m,r in pairs(rigs) do
+  r.want=false
+  if not m.Parent or m:GetAttribute("Ranger") then continue end
+  local d=(r.root.Position-camera.CFrame.Position).Magnitude
+  if d<radius+(r.detail and 9 or 0) then
+   local _,visible=camera:WorldToViewportPoint(r.root.Position)
+   r.score=d-(r.detail and 6 or 0)+(visible and 0 or 22)
+   table.insert(candidates,r)
+  end
+ end
+ table.sort(candidates,function(a,b) return a.score<b.score end)
+ for i=1,math.min(light and 2 or 6,#candidates) do candidates[i].want=true end
+ for _,r in pairs(rigs) do if not r.want then drop(r) end end
+end
 local frameCost=1/60
 local player=game.Players.LocalPlayer
-local light=false
 local originalShadows=game.Lighting.GlobalShadows
 player:GetAttributeChangedSignal("ReducedFX"):Connect(function()
  light=player:GetAttribute("ReducedFX")==true
@@ -16,7 +42,7 @@ local function register(m)
  if not m:IsA("Model") or not m:GetAttribute("CreatureRig") then return end
  local root=m:WaitForChild("Root",5);if not root then return end
  local r={form=m:GetAttribute("Form"),root=root,cf=root.CFrame,parts={},phase=0,speed=0,scale=m:GetAttribute("Scale") or 1};rigs[m]=r
- local function add(p) if p:IsA("BasePart") and p:GetAttribute("Rest") then r.parts[p]={cf=p:GetAttribute("Rest"),group=p:GetAttribute("Group")} end end
+ local function add(p) if p:IsA("BasePart") and p:GetAttribute("Rest") then if r.full or r.hidden then p.LocalTransparencyModifier=1 end;r.parts[p]={cf=p:GetAttribute("Rest"),group=p:GetAttribute("Group")} end end
  for _,p in ipairs(m:GetChildren()) do add(p) end;m.ChildAdded:Connect(add)
 end
 world.ChildAdded:Connect(function(m) task.spawn(register,m) end);for _,m in ipairs(world:GetChildren()) do task.spawn(register,m) end
@@ -57,13 +83,15 @@ Run.RenderStepped:Connect(function(dt)
  if not camera then return end
  table.clear(bodies);table.clear(transforms)
  local now=workspace:GetServerTimeNow()
- if now>=nextPlate then nextPlate=now+.14;plates(camera) end
+ if now>=nextPlate then nextPlate=now+.14;plates(camera);rank(camera) end
+ local installed=false
  dt=math.min(dt,.1)
  for m,r in pairs(rigs) do
-  if not m.Parent then rigs[m]=nil;continue end
+  if not m.Parent then drop(r);rigs[m]=nil;continue end
   local target=r.root.CFrame;local old=r.cf.Position
   local distance=(target.Position-camera.CFrame.Position).Magnitude
   if distance>(light and 135 or 245) then
+   drop(r);r.want=false
    if not r.hidden then
     r.hidden=true
     for p in pairs(r.parts) do if p.Parent then p.LocalTransparencyModifier=1 end end
@@ -80,9 +108,16 @@ Run.RenderStepped:Connect(function(dt)
     r.elapsed=.25;continue
    end
   end
+  if not installed and r.want and not r.full then
+   r.detail,r.full=Carving.build(m.Name,r.scale,m:GetAttribute("CoatOverride"),m:GetAttribute("Stage"),m:GetAttribute("Path"))
+   if r.full then
+    for p in pairs(r.parts) do if p.Parent then p.LocalTransparencyModifier=1 end end
+    r.detail.Parent=detailFolder;r.elapsed=.25;installed=true
+   end
+  end
   r.elapsed=(r.elapsed or 0)+dt
   if r.elapsed<(distance>205 and .22 or distance>96 and .12 or distance>52 and .065 or 0) then continue end
-  if distance>(light and 42 or frameCost>.026 and 65 or 96) then
+  if not r.full and distance>(light and 42 or frameCost>.026 and 65 or 96) then
    -- A rigid silhouette at range avoids per-joint work and shadow invalidations.
    if r.lastFar~=target then
     local base=target*CFrame.new(0,-1.7*r.scale,0)
@@ -157,7 +192,12 @@ Run.RenderStepped:Connect(function(dt)
   r.down=(r.down or 0)+(down-(r.down or 0))*math.min(dt*5,1)
   if activity=="Sleeping" then base*=CFrame.new(0,-.62*sc,0)*CFrame.Angles(0,0,.14) end
   local chest=CFrame.new(0,bob,recoil*.24*sc)*CFrame.Angles(rise*.3,twist,.035*math.cos(r.phase)*gait)
-  for p,v in pairs(r.parts) do if not p.Parent then r.parts[p]=nil;continue end
+  local active=r.full or r.parts
+  local joints=r.joints or {};r.joints=joints;table.clear(joints)
+  for p,v in pairs(active) do if not p.Parent then active[p]=nil;continue end
+   if joints[v.group] then
+    table.insert(bodies,p);table.insert(transforms,joints[v.group]*v.cf);continue
+   end
    local g=v.group;local off=chest
    if g=="head" then local pivot=Vector3.new(0,2.6,-1.3)*sc;off*=CFrame.new(pivot)*CFrame.Angles(-r.down-strike*.48+math.sin(r.phase)*.06*gait+breath*.03,.11*math.sin(os.clock()*1.3)*(1-gait),recoil*.13)*CFrame.new(-pivot)
    elseif g=="tail" then local pivot=Vector3.new(0,2,1.8)*sc;off*=CFrame.new(pivot)*CFrame.Angles(0,math.sin(os.clock()*2+r.phase*.3)*(m.Name=="Fox" and .42 or .2),0)*CFrame.new(-pivot)
@@ -190,7 +230,8 @@ Run.RenderStepped:Connect(function(dt)
      off=CFrame.new(0,lift-drop,0)*CFrame.new(pivot)*CFrame.Angles(swing+brace,0,0)*CFrame.new(-pivot)
     end
    end
-   table.insert(bodies,p);table.insert(transforms,base*off*v.cf)
+   joints[g or "body"]=base*off
+   table.insert(bodies,p);table.insert(transforms,joints[g or "body"]*v.cf)
   end
  end
  if #bodies>0 then workspace:BulkMoveTo(bodies,transforms,Enum.BulkMoveMode.FireCFrameChanged) end

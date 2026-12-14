@@ -1,5 +1,6 @@
 local RS=game:GetService("ReplicatedStorage")
 local A=require(RS:WaitForChild("BeastboundShared"):WaitForChild("Atlas"))
+local F=require(RS.BeastboundShared:WaitForChild("Filigree"))
 local remote=RS:WaitForChild("BeastboundCommand")
 local player=game.Players.LocalPlayer
 local hud=player:WaitForChild("PlayerGui"):WaitForChild("BeastboundHUD")
@@ -30,13 +31,14 @@ local function label(parent,name,pos,size,c,max)
 end
 local function action(parent,name,pos,size,c,callback)
  local b=box(parent,name,pos,size,c,"TextButton")
- rim(b,c:Lerp(cream,.22))
+ rim(b,c:Lerp(cream,.22));F.bevel(b,b:FindFirstChildOfClass("UIStroke"))
  label(b,name,U(.05,.08),U(.9,.84),cream,15)
  b.Activated:Connect(callback)
  return b
 end
 local mini=box(screen,"Minimap",UDim2.new(1,-14,0,65),D(172,194),ink,"TextButton")
 mini.AnchorPoint=V(1,0);rim(mini,gold)
+F.trim(mini);F.wash(mini)
 local miniScale=Instance.new("UIScale",mini)
 local miniTitle=label(mini,"Oakheart",U(.02,.824),U(.96,.085),cream,13)
 local miniSub=label(mini,"M   /   WORLD MAP",U(.02,.917),U(.96,.06),gold,10)
@@ -46,6 +48,7 @@ local panel=box(overlay,"Map",U(.5,.5),U(.94,.91),ink)
 panel.AnchorPoint=V(.5,.5);panel.Active=true;rim(panel,gold,14)
 Instance.new("UIAspectRatioConstraint",panel).AspectRatio=1.54
 Instance.new("UISizeConstraint",panel).MaxSize=V(980,640)
+F.trim(panel);F.wash(panel)
 local map=box(panel,"Chart",U(.018,.028),U(.61,.94),ink,"TextButton")
 local radar=box(mini,"Local",D(6,6),D(160,150),ink)
 map.ClipsDescendants=true;radar.ClipsDescendants=true
@@ -172,6 +175,15 @@ for i,key in ipairs({"FIELD CAMP","HERD","PACK","AFTER DARK"}) do
  local v=label(panel,"",U(.78,yy),U(.184,.04),cream,13)
  v.TextXAlignment=Enum.TextXAlignment.Right;lines[i]=v
 end
+local seals={}
+local passport={}
+for i=1,7 do
+ local site=A.archives[i]
+ local stamp=dot(panel,"Stamp",U(.68+(i-1)*.045,.969),8,sea)
+ passport[i]=stamp
+ dot(localMap,"Gate",coords(site[1],site[2]),7,gold)
+end
+for _,x in ipairs({-16,16}) do dot(localMap,"Exchange",coords(x,-32),6,gold) end
 local function show(id)
  local site=A.camps[id]
  lines[1].Text=site.name;lines[2].Text=site.family;lines[3].Text=site.hunter
@@ -182,7 +194,7 @@ local function show(id)
  range.Text=id==1 and "SANCTUARY" or id==7 and "ARENA" or "LEVELS  "..zone.level
  hint.Text=id==1 and "Return to the market and the village gates." or
   (ways[tostring(id)] and "Waystone attuned. Travel when out of combat." or "Visit the beacon to unlock this route.")
- status.Text=A.landmarks[id]
+ status.Text=A.landmarks[id].."    /    "..(seals[tostring(id)] and "STAMPED" or "OPEN CONTRACT")
  local n=0;for _ in pairs(relics) do n+=1 end
  counter.Text=n.." / 3  RELICS     •     NORTH ↑"
  for i,b in ipairs(markers) do
@@ -283,18 +295,26 @@ end)
 action(panel,"Pin camp",U(.66,.755),U(.145,.084),Color3.fromHex("435473"),function()
  local v=A.camps[selected];mark(V(v.x,v.z));status.Text=v.name.." pinned"
 end)
-action(panel,"Clear",U(.825,.755),U(.145,.084),Color3.fromHex("435473"),function() mark(nil);status.Text="" end)
+action(panel,"Gate",U(.817,.755),U(.085,.084),Color3.fromHex("815537"),function()
+ local site=A.archives[selected];mark(V(site[1],site[2]));status.Text="Hold R beneath the arch to stamp"
+end)
+action(panel,"×",U(.91,.755),U(.06,.084),ink,function() mark(nil);status.Text="" end)
 action(panel,"×",U(.932,.012),U(.05,.058),ink,function() toggle(false) end)
 mini.Activated:Connect(function() toggle(true) end)
 input.InputBegan:Connect(function(io,used)
  if not used and io.KeyCode==Enum.KeyCode.M then toggle(not overlay.Visible) end
 end)
 remote.OnClientEvent:Connect(function(kind,data)
+ if kind=="State" then
+  seals=data.seals or {}
+  for i,v in ipairs(passport) do v.BackgroundColor3=seals[tostring(i)] and sea or Color3.fromHex("425966") end
+  return
+ end
  if kind=="FieldTask" then objective=data;return end
  if kind=="Atlas" then ways=data.ways;relics=data.relics;show(selected)
  elseif kind=="ShowMap" then selected=data;toggle(true)
  elseif kind=="Trip" then if data==true then mark(nil);toggle(false) else status.Text=data end
- elseif kind=="Bond" or kind=="Ranger" or kind=="Practice" then overlay.Visible=false;hud.Enabled=true;hud:SetAttribute("MapOpen",false) end
+ elseif kind=="Market" or kind=="Bond" or kind=="Ranger" or kind=="Practice" then overlay.Visible=false;hud.Enabled=true;hud:SetAttribute("MapOpen",false) end
 end)
 local elapsed=0
 game:GetService("RunService").RenderStepped:Connect(function(dt)

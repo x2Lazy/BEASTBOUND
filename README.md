@@ -2,6 +2,20 @@
 
 A creature-taming adventure built in Roblox Studio. Explore Oakheart and six surrounding habitats, bond with wild beasts, develop their powers and challenge traveling rangers.
 
+## v0.409 · The Seven Seals
+
+![Six of the sixty close-up models](art/Fieldplate.png)
+
+The new [wildlife library](art/Wildlife.blend) provides detailed models for all 60 species. Open **J** for the field guide, **I** for the journal or **K** for the power tree. Nearby creatures use the stepped Blender designs. Distant creatures retain the lighter silhouettes.
+
+### Ranger passport and Oakheart Exchange
+
+* Press **M**, choose a region and select **Gate**. Hold **R** under the arch near its camp to collect the regional seal. Each of the first six stamps awards 25 crowns. The seventh awards 100.
+* A victory earns 5 crowns, or 30 for a boss. Bonding earns 10 and completing a ranger assignment earns 20.
+* Hold **R** at either striped stall on the north road in Oakheart. A 60-crown manual grants your active companion one skill point. A 12-crown feast restores a summoned companion outside combat. The stall skips the charge when both health and energy are full.
+
+[Editable terrain and architecture](art/Kingdom.blend) · [Blender terrain overview](art/Kingdom.png) · [Build notes](DEVELOPMENT.md)
+
 ## v0.408 · Combat and exploration
 
 Build resonance by dealing damage, guarding and countering. Match Fire against Nature, Nature against Lightning, Lightning against Ice or Ice against Fire for a 25% bonus. Reversing a matchup reduces damage by 20%. Press **M** to see topographic contours, discover landmarks and switch **Effects** between Full and Light. Light mode reduces particles, distant actors, animation detail and shadows for this client session.

@@ -1,5 +1,24 @@
 # BEASTBOUND development notes
 
+## v0.409 · The Seven Seals
+
+### Build the artwork
+
+Use Blender 5.3 from the repository root. Back up any manual changes first. The generators replace the Blender files and Luau exports. Changes made only to a saved scene do not propagate back to the generators.
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python art/expedition.py --python art/plate.py
+blender --background --factory-startup --python-exit-code 1 --python art/kingdom.py --python art/atlas_plate.py
+```
+
+The catalog in Bestiary drives Wildlife.blend and Voxels. Each creature has separate meshes per motion group. Carving reconstructs cuboids without the render bevels. PreviewRig keeps the original server models and hitboxes. Visuals ranks candidates every 140 ms and admits one new assembly per frame. Full allows six within 48 studs, Light allows two within 24. Existing assemblies have nine studs of distance tolerance.
+
+Kingdom.blend holds a 201 × 201 elevation mesh at eight-stud spacing. Kingdom exports quantized heights, seven archives and architectural details. Atlas interpolates the mesh for Landscape and the contour layer. Water, the contextual village blocks and canopy studies in the render illustrate the layout. Roblox builds its own water, foliage, buildings and bridges. Keep coordinates in Atlas aligned with the Blender generator when moving waterways or trails.
+
+### Save and playtest
+
+Market adds crowns and a table of seal flags keyed by region number to the existing player payload. Older profiles default to zero crowns and no seals. Purchases and rewards run on the server. Check each stamp once, revisit a gate, test purchases outside the market and verify that a fully rested companion costs nothing. Use an isolated test profile when testing rewards. Confirm persistence separately in an unpublished test universe before release.
+
 ## v0.408 · Expedition and combat
 
 ### Art workflow

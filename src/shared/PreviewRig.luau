@@ -23,6 +23,14 @@ function Rig.new(species,accent,seed,g)
  local root=piece(m,"Root",Vector3.one,CFrame.new(),base);root.Transparency=1;m.PrimaryPart=root;root.CanQuery=true;root.Size=Vector3.new(2.8,3,4)*scale
  local parts={}
  m:SetAttribute("Form",f)
+ if genes.mutation or (g and g.moonlit) then m:SetAttribute("CoatOverride",base) end
+ m:SetAttribute("Stage",stage);m:SetAttribute("Path",g and g.path or nil)
+ if not game:GetService("RunService"):IsServer() then
+  local carving,items=require(script.Parent.Carving).build(species,scale,m:GetAttribute("CoatOverride"),stage,m:GetAttribute("Path"))
+  for part,rec in pairs(items) do table.insert(parts,{p=part,cf=rec.cf,g=rec.group}) end
+  carving.Parent=m
+  return {model=m,root=root,parts=parts,scale=scale,position=Vector3.zero,yaw=0,phase=0}
+ end
  local function add(n,s,x,y,z,c,group,rx,ry,rz,mat)
   local cf=CFrame.new(Vector3.new(x,y,z)*scale)*CFrame.Angles(math.rad(rx or 0),math.rad(ry or 0),math.rad(rz or 0));local p=piece(m,n,Vector3.new(table.unpack(s))*scale,cf,c,mat);if rounded[n] then p.Shape=Enum.PartType.Ball end;p:SetAttribute("Rest",cf);p:SetAttribute("Group",group or "body");table.insert(parts,{p=p,cf=cf,g=group});return p
  end

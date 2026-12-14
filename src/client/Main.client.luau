@@ -1,19 +1,13 @@
 local P=game:GetService('Players').LocalPlayer
 local RS=game:GetService('ReplicatedStorage');local Run=game:GetService('RunService');local Input=game:GetService('UserInputService')
 local remote=RS:WaitForChild('BeastboundCommand');local shared=RS:WaitForChild('BeastboundShared');local C=require(shared.Config);local Rig=require(shared.PreviewRig)
+local F=require(shared:WaitForChild("Filigree"))
 local gui=Instance.new('ScreenGui');gui.Name='BeastboundHUD';gui.ResetOnSpawn=false;gui.Parent=P:WaitForChild('PlayerGui')
 local state,bond,selected,chosen,slot=nil,nil,nil,nil,1
 local function send(a,b) remote:FireServer(a,b) end
 local function style(o,color) o.BackgroundColor3=color or Color3.fromHex("142932");local c=Instance.new('UICorner');c.CornerRadius=UDim.new(0,9);c.Parent=o;local st=Instance.new('UIStroke');st.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;st.Color=Color3.fromRGB(12,18,29);st.Thickness=1;st.Color=Color3.fromRGB(73,99,120);st.Parent=o
- if o:IsA('TextButton') then
-  local grad=Instance.new('UIGradient',o)
-  grad.Color=ColorSequence.new(Color3.new(1,1,1),Color3.fromRGB(190,207,230));grad.Rotation=90
-  local function hover(over)
-   game:GetService('TweenService'):Create(st,TweenInfo.new(.15),{Transparency=over and 0 or .22,Thickness=over and 2 or 1}):Play()
-  end
-  o.MouseEnter:Connect(function() hover(true) end)
-  o.MouseLeave:Connect(function() hover(false) end)
- end end
+ F.bevel(o,st)
+end
 local function frame(parent,size,pos,color) local f=Instance.new('Frame');f.Size=size;f.Position=pos;style(f,color);f.Parent=parent;return f end
 local function label(parent,t,size,pos) local l=Instance.new('TextLabel');l.Size=size;l.Position=pos;l.BackgroundTransparency=1;l.Text=t;l.TextColor3=Color3.new(1,1,1);l.Font=Enum.Font.GothamBold;l.TextScaled=true;l.TextWrapped=true;l.Parent=parent;return l end
 local function button(parent,t,size,pos,fn,color) local b=Instance.new('TextButton');b.Size=size;b.Position=pos;b.Text=t;b.TextColor3=Color3.new(1,1,1);b.Font=Enum.Font.GothamBold;b.TextScaled=true;b.TextWrapped=true;Instance.new('UITextSizeConstraint',b).MaxTextSize=18;style(b,color or Color3.fromHex("21404A"));b.Parent=parent;b.Activated:Connect(fn);return b end
@@ -24,6 +18,7 @@ local ink=Color3.fromHex("0C1921")
 local gold=Color3.fromHex("F4CD86")
 local frost=Color3.fromHex("A6C5CA")
 local hud=frame(gui,UDim2.fromOffset(316,174),UDim2.fromOffset(14,12),ink)
+F.trim(hud)
 hud.Name='Companion'
 local function edge(o,color)
  local stroke=o:FindFirstChildOfClass('UIStroke')
@@ -57,6 +52,8 @@ local function meter(name,y,color)
  edge(rail,rim)
  local fill=Instance.new('Frame',rail);fill.BorderSizePixel=0;fill.BackgroundColor3=color
  Instance.new('UICorner',fill)
+ F.wash(fill)
+ for i=1,9 do F.line(rail,UDim2.fromScale(i/10,.5),UDim2.fromOffset(2,6),ink,.3) end
  local key=caption(hud,name,18,y,126,13,10,frost)
  local value=caption(hud,'',142,y,156,13,11,color)
  value.TextXAlignment=Enum.TextXAlignment.Right
@@ -79,11 +76,29 @@ end
 local health=meter('VITALITY',76,sea)
 local stamina=meter('ENERGY',107,Color3.fromHex('66C4F4'))
 local resonance=meter('RESONANCE',138,gold)
+local portrait=Instance.new("ViewportFrame",hud)
+portrait.Size=UDim2.fromOffset(58,58);portrait.Position=UDim2.fromOffset(252,12)
+portrait.BackgroundTransparency=1;portrait.Ambient=frost;portrait.LightColor=Color3.new(1,1,1)
+portrait.LightDirection=Vector3.new(-1,-1,1)
+local lastPortrait
 local function updateHud(s,g)
+ local token=g and (g.species..tostring(g.seed)..tostring(g.stage))
+ if lastPortrait~=token then
+  lastPortrait=token;portrait:ClearAllChildren()
+  letter.Visible=g==nil;crest.Visible=g==nil
+  if g then
+   local art=Rig.new(g.species,C.Colors[g.element],g.seed,g)
+   Rig.pose(art,Vector3.zero,0,false,false,0);art.model.Parent=portrait
+   local camera=Instance.new("Camera",portrait);camera.FieldOfView=34;portrait.CurrentCamera=camera
+   local head=Vector3.new(0,2.65,-1.56)*art.scale
+   camera.CFrame=CFrame.lookAt(head+Vector3.new(3.7,1.7,-6.95)*art.scale,head)
+  end
+ end
  local live=g~=nil and s.summoned==true
  local accent=g and C.Colors[g.element] or gold
  hud.Size=UDim2.fromOffset(316,live and 174 or 123)
  tag.Text=g and string.format('COMPANION    /    %02d',s.active) or 'BEASTBOUND     /     EXPEDITION'
+ tag.Text..="     /     "..(s.crowns or 0).." CR"
  edge(crest,accent)
  letter.TextColor3=accent
  letter.Text=g and g.species:sub(1,1) or 'B'
@@ -252,6 +267,7 @@ panel.Position=UDim2.fromScale(.5,.5)
 panel.Size=UDim2.fromScale(.93,.88)
 Instance.new('UISizeConstraint',panel).MaxSize=Vector2.new(1030,665)
 edge(panel,gold)
+F.trim(panel);F.trim(bar,sea);F.trim(reactions,sea)
 local panelScale=Instance.new('UIScale',panel)
 local content=Instance.new('Frame');content.BackgroundTransparency=1;content.Size=UDim2.new(1,-20,1,-60);content.Position=UDim2.fromOffset(10,50);content.Parent=panel
 local mode='Inventory';local rebuild
@@ -294,14 +310,15 @@ local function drawJournal()
    inspected=i
    rebuild()
   end,i==index and ink:Lerp(tint,.24) or ink)
+  F.line(card,UDim2.fromScale(.04,.5),UDim2.new(0,3,.58,0),tint,.05)
   edge(card,i==index and gold or ink:Lerp(tint,.38))
   field(card,v.species..'   Lv. '..v.level,.04,.09,.92,.36,Color3.new(1,1,1),17)
-  field(card,(i==state.active and 'ACTIVE   •   ' or '')..v.element,.04,.53,.92,.31,tint,13)
+  field(card,(i==state.active and 'ACTIVE   •   ' or '')..v.element..'   /   '..v.genes.rarity,.04,.53,.92,.31,tint,13)
  end
  roster.CanvasPosition=Vector2.new(0,rosterY)
  local page=frame(content,UDim2.fromScale(.66,.99),UDim2.fromScale(.34,0),ink)
  edge(page,accent:Lerp(ink,.4))
- local wash=Instance.new('UIGradient',page)
+ local wash=F.wash(page);F.trim(page,accent)
  wash.Rotation=90
  page.BackgroundColor3=Color3.new(1,1,1)
  wash.Color=ColorSequence.new(ink:Lerp(accent,.23),ink)
@@ -324,8 +341,8 @@ local function drawJournal()
  vp.CurrentCamera=cam
  local function focus()
   local aspect=vp.AbsoluteSize.X/math.max(1,vp.AbsoluteSize.Y)
-  local distance=math.max(11.6,15/math.max(.5,aspect))
-  local center=Vector3.new(0,2.05,0)*rig.scale
+  local distance=math.max(13.3,16/math.max(.5,aspect))
+  local center=Vector3.new(0,2.36,0)*rig.scale
   cam.CFrame=CFrame.lookAt(center+Vector3.new(.82,.24,-.65).Unit*distance*rig.scale,center)
  end
  vp:GetPropertyChangedSignal('AbsoluteSize'):Connect(focus)
@@ -366,7 +383,7 @@ local function animateJournal(dt)
  p.elapsed=0
  local r=p.rig
  if p.cam then
-  local angle=p.age*.46+.65
+  local angle=.72+math.sin(p.age*.59)*.57
   local center=Vector3.yAxis*2.3*r.scale
   p.cam.CFrame=CFrame.lookAt(center+Vector3.new(math.sin(angle),.26,-math.cos(angle))*13*r.scale,center)
  end
@@ -524,6 +541,8 @@ local function constellation(g)
     if not moved then chosen=id;rebuild() end
    end,tint)
    b.Name=id
+   F.line(b,UDim2.fromOffset(12,12),UDim2.fromOffset(7,7),known and sea or available and gold or rim,.04,45)
+   if chosen==id then F.trim(b) end
    edge(b,chosen==id and gold or known and frost or colors[i])
    local glyph=Instance.new('Frame',b)
    glyph.BackgroundTransparency=1
@@ -556,11 +575,21 @@ local function guide()
   local def=B.list[id]
   local x,y=.01+(i-1)%2*.267,.15+math.floor((i-1)/2)*.133
   local tile=button(content,'',UDim2.fromScale(.253,.116),UDim2.fromScale(x,y),function() index=id;rebuild() end,index==id and ink:Lerp(def.coat,.47) or ink)
+  F.line(tile,UDim2.fromScale(.062,.5),UDim2.fromOffset(8,8),owned[def.name] and gold or def.coat,0,45)
   edge(tile,index==id and gold or def.coat)
   field(tile,string.format('%02d   %s',id,def.name),.02,.04,.96,.54,owned[def.name] and gold or Color3.new(1,1,1),16)
   field(tile,owned[def.name] and 'BONDED' or B.disposition(def),.05,.59,.9,.31,frost,12)
  end
  local def=B.list[index]
+ local stand=frame(content,UDim2.fromScale(.432,.425),UDim2.fromScale(.559,.12),ink:Lerp(def.coat,.21))
+ F.trim(stand,def.coat);edge(stand,def.coat)
+ for _,d in ipairs({.64,.8}) do
+  local halo=Instance.new('Frame',stand);halo.AnchorPoint=Vector2.new(.5,.5)
+  halo.Size=UDim2.fromScale(d,d);halo.Position=UDim2.fromScale(.5,.5);halo.BackgroundTransparency=1
+  Instance.new("UIAspectRatioConstraint",halo)
+  Instance.new("UICorner",halo).CornerRadius=UDim.new(1,0)
+  local haloStroke=Instance.new("UIStroke",halo);haloStroke.Color=gold;haloStroke.Transparency=.75
+ end
  local vp=Instance.new('ViewportFrame',content)
  vp.Size=UDim2.fromScale(.43,.435);vp.Position=UDim2.fromScale(.56,.11)
  vp.BackgroundTransparency=1;vp.Ambient=frost;vp.LightColor=Color3.new(1,1,1)
@@ -674,7 +703,7 @@ local challenge=frame(gui,UDim2.fromScale(.89,.57),UDim2.fromScale(.5,.51),ink)
 challenge.Name='BondTrial'
 challenge.AnchorPoint=Vector2.new(.5,.5)
 Instance.new('UISizeConstraint',challenge).MaxSize=Vector2.new(520,300)
-edge(challenge,gold)
+edge(challenge,gold);F.trim(challenge)
 challenge.Visible=false
 local trialTitle=field(challenge,'',.04,.055,.92,.085,gold,15)
 local cue=field(challenge,'',.04,.17,.92,.16,Color3.new(1,1,1),29)
@@ -698,7 +727,13 @@ for i,name in ipairs(actions) do
  edge(keys[i],tints[i])
 end
 button(challenge,'Release  /  B',UDim2.fromScale(.36,.128),UDim2.fromScale(.32,.815),function() send('CancelBond') end)
+local beats={}
 local function showBond(data)
+ for _,b in ipairs(beats) do b:Destroy() end
+ table.clear(beats)
+ for i=1,#data.pattern do
+  beats[i]=F.line(challenge,UDim2.fromScale(.5+(i-(#data.pattern+1)/2)*.045,.793),UDim2.fromOffset(7,7),rim,0,45)
+ end
  panel.Visible=false
  bond=data
  bond.step=1
@@ -715,6 +750,7 @@ local function trial(now)
  q.ready=index>count and now<q.deadline
  if q.waiting and now-q.waiting>.65 then q.waiting=nil end
  local activeCue=index>=1 and index<=count and ((now-q.start)%q.beat)<q.beat*.8 and q.pattern[index]
+ for i,b in ipairs(beats) do b.BackgroundColor3=q.ready and i<q.step and sea or not q.ready and i==index and gold or rim end
  if activeCue and q.played~=index then q.played=index;cueSound:Fire(activeCue) end
  cue.TextColor3=activeCue and tints[activeCue] or Color3.new(1,1,1)
  if index<1 then cue.Text=q.result;guide.Text='Memorize the calls. Repeat them in order.'
@@ -786,6 +822,7 @@ local countdown=Instance.new('Frame',warning)
 countdown.BorderSizePixel=0
 countdown.BackgroundColor3=Color3.fromRGB(255,108,80)
 warning.Visible=false
+F.trim(warning,Color3.fromHex('FF9B72'))
 local threat
 local function warnPlayer(data)
  threat=data
@@ -822,6 +859,7 @@ local function ranger(kind,data)
  if kind=='PracticeEnd' then closeTalk();notify(data);return end
  panel.Visible=false;conversation.Visible=true;gui:SetAttribute('Talking',true);bar.Visible=false
  for _,v in ipairs(conversation:GetChildren()) do if v:IsA('GuiObject') then v:Destroy() end end
+ F.trim(conversation,gold)
  local duel=kind=='Practice'
  field(conversation,duel and ('ROUND '..data.round..'    /    '..data.mine..'   '..data.hp..' HP      vs      '..data.pet..'   '..data.rival..' HP') or data.name..'   /   '..string.upper(data.kind)..'     •     '..data.standing..'   '..data.trust..'    /    REP '..data.rep,.035,.04,.93,.18,gold,18)
  field(conversation,data.text,.04,.23,.92,.16,frost,16)
@@ -834,13 +872,34 @@ local function ranger(kind,data)
   end,i==1 and Color3.fromRGB(30,115,104) or nil)
  end
 end
+local function market(message)
+ panel.Visible=false;conversation.Visible=true;gui:SetAttribute('Talking',true);bar.Visible=false
+ for _,v in ipairs(conversation:GetChildren()) do if v:IsA('GuiObject') then v:Destroy() end end
+ F.trim(conversation)
+ field(conversation,"OAKHEART   /   EXCHANGE        "..(state and state.crowns or 0).." CROWNS",.04,.038,.92,.135,gold,18)
+ field(conversation,message,.035,.20,.93,.12,frost,15)
+ local seals=state and state.seals or {}
+ for i=1,7 do
+  local stamped=seals[tostring(i)]
+  F.line(conversation,UDim2.fromScale(.5+.047*(i-4),.388),UDim2.fromOffset(10,10),stamped and sea or rim,0,45)
+ end
+ field(conversation,"Ranger passport   •   Pin gates on M and hold R beneath the arch",.03,.45,.94,.108,sea,13)
+ for i,item in ipairs({"Manual","Feast","Leave"}) do
+  local text=({"Skill manual   /   60 CR\n+1 skill point","Feast   /   12 CR\nRestore HP and energy","Leave"})[i]
+  button(conversation,text,UDim2.fromScale(i==3 and .18 or .356,.265),UDim2.fromScale(.035+(i-1)*.374,.625),function()
+   if item=="Leave" then closeTalk() else send("Buy",item) end
+  end,i==1 and Color3.fromHex("27776E") or card)
+ end
+end
 local tracking=frame(gui,UDim2.fromOffset(302,76),UDim2.fromOffset(15,196),card)
 tracking.Name="FieldAssignment";tracking.Visible=false;edge(tracking,rim)
+F.trim(tracking,sea)
 local jobTitle=field(tracking,'',.04,.07,.92,.27,gold,13)
 local jobBody=field(tracking,'',.04,.37,.92,.55,frost,14)
 local taskActive=false
 local signature=''
 remote.OnClientEvent:Connect(function(kind,s)
+ if kind=='Market' then market(s);return end
  if kind=='Tactic' then notify(s);return end
  if kind=='FieldTask' then
   taskActive=s and true or false

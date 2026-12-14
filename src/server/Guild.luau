@@ -82,8 +82,8 @@ function Guild.start(ctx,people,say,walk)
     if not g then words="Bond with a companion, then return for your reward."
     else
      local points=m.trust>=10 and 2 or 1
-     g.points+=points;m.tasks+=1;m.trust+=4;book.rep+=3;m.nextTask=os.time()+120
-     words="Good work! +"..points.." skill point for "..g.species..". Your reputation rose by 3."
+     g.points+=points;m.tasks+=1;s.data.crowns=(s.data.crowns or 0)+20;m.trust+=4;book.rep+=3;m.nextTask=os.time()+120
+     words="Good work! +"..points.." skill point for "..g.species..". +20 crowns and +3 reputation."
      book.quest=nil;ctx.sync(p,s)
     end
    elseif q then words=q.text

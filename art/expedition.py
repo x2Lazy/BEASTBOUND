@@ -1,0 +1,234 @@
+"""Build editable voxel assemblies and native Roblox part records. Run with Blender in background mode."""
+from pathlib import Path
+import bpy, math, mathutils, random, json, re, sys
+from math import sin,cos,pi,radians
+from mathutils import Vector,Matrix
+from collections import defaultdict
+here=Path(__file__).resolve().parent
+shared=here.parent/'src/shared'
+catalog=[line.split() for line in (shared/'Bestiary.luau').read_text().split('local catalog=[[')[1].split(']]')[0].strip().splitlines()]
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene=bpy.context.scene
+scene.name='Creatures | 60'
+materials={}
+def material(h):
+ if h not in materials:
+  m=bpy.data.materials.new('Pigment '+h)
+  m.diffuse_color=tuple((v/255)**2.2 for v in bytes.fromhex(h))+(1,)
+  m.use_nodes=True
+  m.node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value=m.diffuse_color
+  materials[h]=m
+ return materials[h]
+def mix(a,b,k):
+ return ''.join('%02X'%round(i*(1-k)+j*k) for i,j in zip(bytes.fromhex(a),bytes.fromhex(b)))
+def box(x,y,z,w,h,d,c,g='body',rx=0,ry=0,rz=0):
+ parts.append((g,c,*[round(q,3) for q in (x,y,z,w,h,d,rx,ry,rz)]))
+# Each motion group is one Blender mesh with independently editable cuboids.
+def assembly(name,palette,origin,scale,collection):
+ groups=defaultdict(list)
+ for p in parts:groups[p[0]].append(p)
+ root=bpy.data.objects.new(name,None);collection.objects.link(root)
+ root.location=origin;root.scale=(scale,)*3;root.empty_display_size=.1
+ for g,items in groups.items():
+  verts=[];faces=[];cols=[]
+  for _,c,x,y,z,w,h,d,u,v,r in items:
+   mat=Matrix.Rotation(radians(u),3,'X')@Matrix.Rotation(radians(v),3,'Y')@Matrix.Rotation(radians(r),3,'Z')
+   i=len(verts)
+   for a,b,k in [(-1,-1,-1),(1,-1,-1),(1,1,-1),(-1,1,-1),(-1,-1,1),(1,-1,1),(1,1,1),(-1,1,1)]:
+    px,py,pz=mat@Vector((a*w/2,b*h/2,k*d/2))+Vector((x,y,z))
+    verts.append((px,-pz,py))
+   for f in [(0,3,2,1),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)]:
+    faces.append(tuple(i+j for j in f));cols.append(c)
+  mesh=bpy.data.meshes.new(name+' · '+g);mesh.from_pydata(verts,[],faces)
+  for h in palette:mesh.materials.append(material(h))
+  mesh.polygons.foreach_set('material_index',cols);mesh.update()
+  o=bpy.data.objects.new(mesh.name,mesh);collection.objects.link(o);o.parent=root
+  mod=o.modifiers.new('Edge lights','BEVEL');mod.width=.009;mod.segments=1;mod.limit_method='ANGLE'
+ return root
+def collection(name):
+ col=bpy.data.collections.new(name);scene.collection.children.link(col);return col
+groups=[collection(s) for s in ['01 Timberwood','02 Whispering','03 Stonepeak','04 Ruins','05 Wildlands','06 Arena']]
+models={};records={};roots={}
+def rounded(x,y,z,w,h,d,c,g='body',cut=.16):
+ # Three overlapping rectangular sections create stepped edges on every axis.
+ box(x,y,z,w,h-cut*2,d-cut*2,c,g)
+ box(x,y,z,w-cut*2,h,d-cut*2,c,g)
+ box(x,y,z,w-cut*2,h-cut*2,d,c,g)
+def chain(points,width,c,g,taper=.8):
+ for a,b in zip(points,points[1:]):
+  x,y,z=a;dx,dy,dz=(b[i]-a[i] for i in range(3))
+  length=math.sqrt(dx*dx+dy*dy+dz*dz)
+  box(x+dx*.5,y+dy*.5,z+dz*.5,width,length+width*.38,width,c,g,
+      math.degrees(math.atan2(dz,dy)),0,-math.degrees(math.asin(dx/max(length,.001))))
+  width*=taper
+def creature(i,n,f,color,k):
+ rng=random.Random(i+409)
+ color={'Sabertooth':'ED9635','Lynx':'E4E4F0','Emberdrake':'803631','Snowshoe':'FFF4F5','Jadehorn':'D8FFF2','Wyvern':'3259B5','Thunderbird':'286FC1','Rhino':'86798F','Moonhare':'E7C9FF','Orchidcat':'D16691'}.get(n,color)
+ gem=['64E6FA','F86B95','FFD14F','85FBC8','FF6D39','A4C0FF'][i%6]
+ gem={'Sabertooth':'FFBB34','Lynx':'41DDF8','Snowshoe':'EF4383','Jadehorn':'F7B43E','Thunderbird':'CC45FC','Emberdrake':'FF6325'}.get(n,gem)
+ palette=[color,mix(color,'1F132C',.34),mix(color,'FFF4DA',.27),mix(color,'FFF6E6',.87),'221C2C','FFFAE6',gem,'F2AA37','AF4256',mix(color,'17122A',.65),'77C456','37BDE3']
+ if n=='Lynx':palette[1]='656780'
+ bird=f=='bird';bug=f=='insect';drake=f=='dragon';shell=f=='turtle';lizard=f=='lizard'
+ hoof=f in ('bison','deer','goat','pig');tiny=f=='rabbit'
+ bulk=f in ('bison','stout','pig') or n in ('SunLion','Sabertooth')
+ head='head'
+ h=1.27 if shell or lizard else 2.18 if hoof and f!='pig' else 2.45 if bug else 1.72 if tiny else 1.92
+ w=2.43 if bulk or shell else 1.67 if f=='deer' else 1.94
+ length=4.12 if f=='cat' else 2.52 if tiny or bird else 3.95 if lizard or drake else 3.38
+ depth=1.23 if shell or lizard else 2.05 if bulk else 1.74
+ y=h+(.31 if shell or lizard else 1.54 if bird or f in ('deer','goat') else .73 if bulk else .97)
+ z=-length*.48-(.54 if lizard else .08)
+ face=1.55 if f in ('deer','goat') else 2.14 if bulk or tiny else 1.91
+ rounded(0,h,0,w,depth,length,0,cut=.24)
+ box(0,h+depth*.49,.04,w*.65,.17,length-.86,1)
+ box(0,h-depth*.4,-.12,w*.75,.45,length-.36,3)
+ rounded(0,h+.43,z+.6,w*.84,y-h+1.03,1.34,0)
+ for j in range(3):
+  box(0,h-.26+j*.34,z+.04,w*(.47+j*.09),.46,.69,3,'body',-14)
+ rounded(0,y,z,face,1.58,1.69,0,head,.23)
+ box(0,y+.76,z-.03,face*.52,.19,.87,2,head)
+ muzzle=1.47 if lizard or drake else .54 if tiny or f=='cat' else .93
+ if tiny:
+  for j in range(2):
+   box(0,y-.24,z-1.11-j*.12,1.45-j*.41,.54-j*.26,.39,3,head)
+  box(0,y-.19,z-1.41,.33,.22,.15,8,head)
+  for s in (-1,1):box(.12*s,y-.58,z-1.26,.19,.28,.14,5,head)
+ elif bird:
+  for j in range(3):box(0,y-.11-j*.095,z-.89-j*.32,.77-j*.2,.43-j*.065,.57 if k!='bill' else 1.05,7,head,9)
+ elif not bug:
+  box(0,y-.46,z-.92-muzzle*.36,face*.59,.36,muzzle+.14,3,head)
+  box(0,y-.34,z-.97-muzzle*.36,face*.58,.17,muzzle+.12,4,head)
+  if drake or f=='cat':box(0,y-.39,z-1.05-muzzle*.36,.54,.18,muzzle+.1,8,head)
+  rounded(0,y-.09,z-.75-muzzle*.42,face*.65,.56,muzzle+.24,3,head,.1)
+  box(0,y+.02,z-.87-muzzle*.95,.58,.28,.22,8 if f=='pig' or tiny else 4,head)
+  box(0,y+.18,z-.79-muzzle*.92,.35,.06,.13,2,head)
+ for s in (-1,1):
+  def side(x,Y,Z,W,H,D,c,G=head,rx=0,ry=0,rz=0):box(s*x,Y,Z,W,H,D,c,G,rx,s*ry,s*rz)
+  # Eye rims, iris, pupil, catchlight and expressive brow.
+  ex=face*.322;ey=y+(.14 if tiny else .22);ez=z-.8
+  side(ex,ey,ez,.49,.49,.19,4)
+  side(ex,ey-.02,ez-.1,.34,.34,.08,6)
+  side(ex-.04,ey+.01,ez-.15,.15,.29,.055,4)
+  side(ex+.084,ey+.09,ez-.19,.104,.11,.045,5)
+  side(ex,ey+.25,ez-.09,.59,.14,.21,9,rz=16 if not tiny else -7)
+  side(face*.475,y+.08,z-.28,.14,.32,.55,1)
+  for j in range(3):
+   side(face*.435+j*.055,y-.13-j*.19,z-.47+j*.32,.35,.55-j*.065,.51,3 if j<2 else 2,rx=14,rz=-19)
+  if not (bug or bird or shell or lizard):
+   height=1.67 if tiny else 1.05 if f=='vulpine' else .55 if bulk else .8
+   for j in range(3):
+    side(.61+j*.09,y+.61+height*(j+.35)/3,z+.13+j*.085,.58-j*.12,height*.45,.48-j*.07,9 if j==2 else 0,rz=-11)
+    if j<2:side(.61+j*.09,y+.62+height*(j+.36)/3,z-.12+j*.11,.31-j*.07,height*.31,.08,8 if not tiny else 6,rz=-11)
+   if k=='tufts':side(.88,y+1.57,z+.26,.13,.57,.17,4,rz=-20)
+  if n=='Sabertooth' or k=='tusks' or drake or lizard:
+   size=.96 if k=='fangs' else .65 if k=='tusks' else .28
+   for j in range(3):
+    side(face*.275+.035*j,y-.3+(.13+j*size*.34)*(1 if k=='tusks' else -1),z-.92-muzzle*.71-j*.075,.24-j*.055,size*.42,.25-j*.04,5,rx=13)
+   if drake or lizard:
+    for j in range(4):side(.49,y-.35,z-.97-j*.26,.1,.21,.12,5)
+  if k in ('horns','antlers','crystal','crown','wide','curl') or f in ('goat','bison') or drake:
+   mat=7 if k in ('crystal','crown') or n=='Jadehorn' else 3
+   if k=='curl':
+    pts=[(s*(.83+j*.05),y+.49+.69*cos(j*.68),z+.23+.66*sin(j*.68)) for j in range(10)]
+   elif f=='bison':pts=[(s*.68,y+.54,z),(s*1.46,y+.57,z),(s*1.87,y+1.14,z-.14)]
+   else:pts=[(s*.46,y+.63,z),(s*.74,y+1.19,z+.23),(s*1.02,y+1.56,z+.61),(s*1.14,y+2.02,z+1.02)]
+   chain(pts,.36,mat,head,.89 if k=='curl' else .74)
+   if f=='deer':
+    for j in range(2):chain([pts[j+1],(s*(1.31+j*.34),y+1.44+j*.42,z+.16+j*.41),(s*(1.37+j*.33),y+1.85+j*.42,z+.12+j*.41)],.2,mat,head)
+  if k in ('ruff','tufts','mane','bib','hood','petals','fins','fangs','spines') or f=='bison':
+   for j in range(6):
+    side(w*.44+.06*(j%3),y+.43-j*.23,z+.56+j*.12,.54,.6,1.16-j*.063,(7 if k=='mane' else 6 if k in ('fins','petals') else 3) if j%3 else 1,'body',-24+j*8,12)
+  if f=='cat':
+   for j in range(3):
+    side(face*.49,y+.42-.18*j,z-.28+.29*j,.11,.16,.36,9,rx=19)
+    side(.31+j*.18,y+.69-j*.08,z+.26,.23,.19,.69,1,rx=9)
+   for j in range(4):
+    side(.38+j*.12,y+.59-j*.11,z-.76+j*.105,.19,.19,.13,9,rz=25)
+    side(w*.4,h+.85,-.93+j*.54,.47,.19,.22,1,'body',0,12,-17)
+  if k in ('bands','mask','disks'):
+   side(.64,y+.12,z-.72,.74,.77,.15,9 if k!='disks' else 3)
+  if k=='spots' or f in ('cat','hound','vulpine') or n in ('RedPanda','Fawn','Hyena'):
+   for j in range(9):
+    side(w*.5,h+.4-(j%3)*.34,-1.12+(j//3)*.85+rng.uniform(-.13,.13),.07,rng.uniform(.16,.33),rng.uniform(.16,.34),3 if f=='deer' else 1 if j%2 else 9,'body',rng.randint(-18,18))
+  for zz in ([.2] if bird else [-.94,.13,1.16] if bug else [-1,1.17]):
+   limb=str(s)+':'+str(zz)
+   x=w*.39;th=.4 if bird else .27 if bug else .57 if f in ('goat','deer') else .79 if bulk else .66
+   rear=zz>0 and not bird; bend=.16 if rear else -.09
+   side(x,h*.78,zz,th*1.28,h*.68,th*1.44,0,limb,12 if rear else -8)
+   side(x,h*.52,zz+bend,th*.95,h*.4,th,1,limb)
+   side(x,h*.33,zz+bend,th*.79,h*.47,th*.83,7 if bird else 2,limb,-13 if rear else 5)
+   side(x,.265,zz-.07,th*1.14,.43,th*1.29,9 if hoof else 3,limb)
+   for toe in (-1,0,1):
+    side(x+toe*th*.31,.146,zz-th*.58,th*.25,.285,th*(1.4 if bird else .55),4 if not bird else 7,limb,9)
+   if f=='cat':
+    for j in range(3):
+     side(x+th*.61,h*.82+j*.25,zz+.06,.084,.145,.68-j*.117,9 if j==0 else 1,limb,rx=14)
+    side(x,h*.9,zz,th*1.27,.93,.94,0,limb,rx=16 if rear else -10)
+   if n in ('Emberdrake','Jadehorn','Thunderbird','Gargoyle'):
+    side(x,h*.53,zz+bend,th*1.03,.16,th*1.08,7,limb)
+  if f=='cat' or f=='hound':
+   for j in range(4):
+    side(w*.495,h+.62-j*.17,-.4+j*.29,.108,.32,.17,9 if j%2 else 1,'body',rx=-14)
+  if bird or bug or drake:
+   group='wing'+str(s)
+   span=1.45 if bird else 2.46 if drake else 1.83
+   for j in range(6):
+    size=span*(1-j*.085)
+    side(.86+size*.45,h+.5-j*.066,-.94+j*.43,size,.23,.56,2 if j<2 else 0 if j<4 else 1,group,0,-17,22 if not bug else 38)
+    side(.83+size*.9,h+.5+size*.17-j*.066,-.61+j*.43,.44,.24,.51,6 if j%2==0 else 3,group,0,-17,20)
+   if bug:chain([(s*.36,y+.61,z),(s*.64,y+1.24,z-.29),(s*.86,y+1.43,z-.61)],.13,9,head)
+   if drake or n=='Eagle':
+    for j in range(5):
+     side(1.6+j*.21,h+.84+j*.06,.64+j*.165,.31,.22,1.96-j*.16,3 if j%2 else 6,group,-13,29,16)
+  if n=='Mantis':chain([(s*.87,h,z+.27),(s*1.46,h+.53,z-.38),(s*1.34,h-.55,z-1.14)],.23,10,'body')
+ if shell or k in ('plates','sail','scutes','spines','ice','gilded') or drake:
+  for j in range(5):
+   Y=h+depth*.49+(.24 if shell else 0)-abs(j-2)*.07
+   for s in (-1,0,1):
+    box(s*w*.36,Y-abs(s)*.15,-1.29+j*.63,w*.36,.48,.61,9 if j%2 else 1,'body',0,0,-s*23)
+    box(s*w*.36,Y+.235-abs(s)*.15,-1.29+j*.63,w*.23,.058,.33,6 if drake or k=='ice' else 2,'body',0,0,-s*23)
+   if not shell:box(0,Y+.53,-1.29+j*.63,.26,.87-j*.1,.38,6,'body',27)
+ if k=='horn':chain([(0,y+.14,z-1.39),(0,y+.91,z-1.64),(0,y+1.44,z-1.67)],.42,5,head)
+ if k in ('plume','crest','sprout','moon','tuft','crown','petals') or n in ('Thunderbird','Jadehorn','Snowshoe'):
+  for i2 in range(-2,3):
+   box(i2*.2,y+.9-.04*abs(i2),z,.19,.68,.34,7 if i2%2 else 6,head,36,0,-i2*13)
+ if n in ('Thunderbird','Sylphid'):
+  for j in range(-4,5):
+   a=j*.33
+   for t in range(6):
+    r=.63+t*.54
+    box(sin(a)*r,h+.1+cos(a)*r,1.33+t*.21+j*.018,.3+min(t,5-t)*.27,.75,.35,10 if n=='Thunderbird' else 11,'tail',0,0,-math.degrees(a))
+    if t in (3,4):
+     for q,c in enumerate((7,6,9)):
+      box(sin(a)*r,h+.1+cos(a)*r,1.11+t*.21+j*.018-q*.05,.75-q*.22,.63-q*.15,.08,c,'tail',0,0,-math.degrees(a))
+ else:
+  for j in range(6):
+   width=(.93 if f=='vulpine' else .54 if not tiny else .76)*(1-j*.08)
+   L=.16 if tiny or f in ('stout','pig') else .42 if lizard or drake or f=='cat' else .32
+   box((sin(j*.38)*.49 if f=='cat' else 0),h+.13+sin(j*.36)*.42,length*.45+j*L,width,width,L*1.6,3 if j>=4 else 9 if k=='bands' and j%2 else 0,'tail',-17)
+  if k in ('club','lantern'):rounded(0,h+.5,length*.45+5*L,.91,.91,.91,6 if bug else 9,'tail')
+ if n in ('Emberdrake','Warthog','Ankylosaur','Buffalo'):
+  for j in range(5):
+   box(0,h+depth*.47,-1.23+j*.59,w*.72,.37,.61,9,'body',-12)
+   box(0,h+depth*.53,-1.23+j*.59,.39,.9-.075*j,.3,6,'body',33)
+ if n in ('Jadehorn','Glimmerdrake','SunLion','Gargoyle','Thunderbird'):
+  box(0,y-.71,z+.26,face*.92,.27,1.25,7)
+  box(0,y-.81,z-.48,.68,.7,.17,7,'body',0,0,45)
+  box(0,y-.81,z-.59,.43,.43,.14,11,'body',0,0,45)
+ return palette
+for i,(n,f,c,size,temper,style,k) in enumerate(catalog):
+ parts=[]
+ palette=creature(i,n,f,c,k)
+ roots[n]=assembly(n,palette,((i%10)*12,(i//10)*14,0),float(size)/100,groups[i//10])
+ ids=[records.setdefault(p,len(records)+1) for p in parts]
+ models[n]=(palette,ids)
+scene['edition']='BEASTBOUND 0.409'
+def lua(v):
+ if isinstance(v,(tuple,list)):return '{'+','.join(map(lua,v))+'}'
+ return json.dumps(v)
+out=['-- Blender motion groups, palette slots and cuboid transforms. See art/expedition.py.','return {parts={']
+for record in records:out.append(lua(record)+',')
+out+=['},species={']+[n+'='+lua(v)+',' for n,v in models.items()]+['}}']
+(shared/'Voxels.luau').write_text('\n'.join(out)+'\n')
+print('Creature library',len(models),len(records),min(len(m[1]) for m in models.values()),max(len(m[1]) for m in models.values()))
+bpy.ops.wm.save_as_mainfile(filepath=str(here/'Wildlife.blend'),compress=True)

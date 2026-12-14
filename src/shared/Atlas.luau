@@ -1,5 +1,7 @@
 -- World coordinates in studs. The atlas, regional audio and terrain share this data.
 local A={}
+local Kingdom=require(script.Parent:WaitForChild("Kingdom"))
+A.archives=Kingdom.sites
 -- Music by APM, ambient field recordings by Pro Sound Effects (Roblox Creator Store).
 A.zones={
  {name="Oakheart Village",short="Oakheart",x=0,z=0,level="Sanctuary",music=1839906422,amb=9112835056,color=0xA89556},
@@ -31,10 +33,6 @@ function A.region(x,z)
  return 2
 end
 function A.river(z) return 226+38*math.sin(z*.011)+18*math.sin(z*.023) end
-local function smooth(t)
- t=math.clamp(t,0,1)
- return t*t*(3-2*t)
-end
 local function distance(x,z,a,b) return math.sqrt((x-a)^2+(z-b)^2) end
 function A.brook(x)
  return -365+40*math.sin((x+137)*.013)+18*math.sin((x+137)*.025)
@@ -52,26 +50,6 @@ function A.sample(x,z)
   if x>0 and x<520 then path=math.min(path,math.abs(z-cross)) end
  end
  if z<0 then path=math.min(path,math.abs(x+600)) end
- local h=13+math.noise(x/144,z/144,.65)*32+math.noise(x/55,z/55,.8)*7
- local peak=smooth((x-220)/270)*smooth((-z-130)/235)
- h+=peak*(70+math.noise(x/96,z/96,.28)*82+math.noise(x/32,z/32,.6)*11)
- h+=smooth((math.max(math.abs(x),math.abs(z))-664)/110)*78
- h=math.max(1,h)*smooth((r-155)/95)*smooth((path-9)/65)
- for i,zone in ipairs(A.zones) do
-  if i~=1 then
-   local radius=i==7 and 69 or 27
-   local d=distance(x,z,zone.x,zone.z)
-   h*=smooth((d-radius)/50)
-  end
- end
- for _,camp in ipairs(A.camps) do
-  h*=smooth((distance(x,z,camp.x,camp.z)-38)/38)
- end
- for _,c in ipairs(A.caves) do
-  local d=distance(x,z,c[1],c[2])
-  h=h*smooth((d-48)/45)+39*(1-smooth((d-20)/26))
- end
- if water<32 then h=h*smooth(water/32)-15*smooth((6-water)/17) end
- return h,water,path<7
+ return Kingdom.height(x,z),water,path<7
 end
 return A

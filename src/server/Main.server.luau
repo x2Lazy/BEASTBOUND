@@ -40,12 +40,14 @@ local function sync(p,s,msg,periodic)
  local g=s.data.creatures[s.data.active];local r=s.r
  -- Lightweight resource updates never resend the entire collection.
  local target=s.target
- local state={resonance=r and math.floor(r.charge or 0) or 0,opponent=target and target.g.element,active=s.data.active,hp=r and math.floor(r.hp) or 0,maxhp=g and maxhp(g) or 0,energy=r and math.floor(r.energy) or 0,summoned=r~=nil,mode=s.mode,message=msg,cd=r and r.cd or {},saved=s.loaded,target=s.target and s.target.index,lockUntil=s.lockUntil or 0,mastery=g and g.mastery}
+ local state={crowns=s.data.crowns or 0,seals=s.data.seals or {},resonance=r and math.floor(r.charge or 0) or 0,opponent=target and target.g.element,active=s.data.active,hp=r and math.floor(r.hp) or 0,maxhp=g and maxhp(g) or 0,energy=r and math.floor(r.energy) or 0,summoned=r~=nil,mode=s.mode,message=msg,cd=r and r.cd or {},saved=s.loaded,target=s.target and s.target.index,lockUntil=s.lockUntil or 0,mastery=g and g.mastery}
  if not periodic or not s.sent then
   state.creatures=s.data.creatures;s.sent=true
  end
  remote:FireClient(p,"State",state)
 end
+local Market=require(script.Parent.Market)
+Market.mount(scenery,states,remote,sync)
 local function clear(s) if s.duel then life.finish(s.duel,"Practice ended") end;if s.r then local r=s.r;s.runtime=s.runtime or {};s.runtime[r.g.seed]={hp=r.hp,energy=r.energy,cd=r.cd};s.lockUntil=workspace:GetServerTimeNow()+(r.hp<=0 and 30 or 10);r.model:Destroy();s.r=nil end;s.target=nil;s.mode="Follow" end
 local session=game:GetService("HttpService"):GenerateGUID(false)
 local function save(p,s,release)
@@ -103,6 +105,7 @@ local function label(r)
  text.TextSize=12
  text.TextYAlignment=Enum.TextYAlignment.Top
  Instance.new("UICorner",text)
+ require(game.ReplicatedStorage.BeastboundShared.Filigree).plate(text,r.boss and Color3.fromHex("F4CD86") or Color3.fromHex("81C9BD"))
  Instance.new("UIPadding",text).PaddingTop=UDim.new(0,4)
  local track=Instance.new("Frame",gui)
  track.Size=UDim2.new(1,-16,0,6)
@@ -199,7 +202,7 @@ local function hurt(p,s,t,amount)
  refreshPlate(t)
  feedback(p,t,t.hp<=0 and "Finish" or "Hit",before-t.hp)
  fx(t.position+Vector3.new(0,2,0),C.Colors[s.r.g.element],2)
- if t.hp<=0 then local g=s.r.g;g.xp+=t.boss and 100 or 30;while g.xp>=g.level*50 do g.xp-=g.level*50;g.level+=1;if g.level>=4 then g.juvenile=nil end;g.points+=2;B.prepare(g) end;t.model:Destroy();wild[t.index]=nil;s.target=nil;task.delay(12,function() spawnWild(t.index) end);sync(p,s,"Victory! Experience earned") end
+ if t.hp<=0 then s.data.crowns=(s.data.crowns or 0)+(t.boss and 30 or 5);local g=s.r.g;g.xp+=t.boss and 100 or 30;while g.xp>=g.level*50 do g.xp-=g.level*50;g.level+=1;if g.level>=4 then g.juvenile=nil end;g.points+=2;B.prepare(g) end;t.model:Destroy();wild[t.index]=nil;s.target=nil;task.delay(12,function() spawnWild(t.index) end);sync(p,s,t.boss and "Victory   •   +30 crowns" or "Victory   •   +5 crowns") end
 end
 local function cast(p,s,r,a,id,now)
  local t=s.target;local k=a.kind;local selfOnly=({shield=true,heal=true,cleanse=true,energy=true,haste=true,reflect=true,retreat=true})[k]
@@ -313,13 +316,14 @@ local function respond(p,s,arg,now)
   t.g.points=2
   t.g.slots={"Bolt","Burst","Mend","Rush"}
   table.insert(s.data.creatures,t.g)
+  s.data.crowns=(s.data.crowns or 0)+10
   if s.data.active==0 then s.data.active=1 end
   release(p,s,"Creature bonded!")
   t.hp=0
   t.model:Destroy()
   wild[t.index]=nil
   task.delay(12,function() spawnWild(t.index) end)
-  sync(p,s,"Bonded with "..t.g.species.."  •  Open the journal with I")
+  sync(p,s,"Bonded with "..t.g.species.."  •  +10 crowns   /   I for journal")
  end
 end
 local function unlocked(s,id)
@@ -429,6 +433,7 @@ remote.OnServerEvent:Connect(function(p,cmd,arg)
   if cmd=="Respond" then respond(p,s,arg,now) end
   return
  end
+ if cmd=="Buy" then Market.buy(p,s,arg,maxhp,sync,remote);return end
  if cmd=="Ranger" then life.command(p,s,root,arg,now);return end
  if s.duel then return end
  if cmd=="React" then react(p,s,r,arg,now);return end
