@@ -4,10 +4,10 @@ local remote=RS:WaitForChild('BeastboundCommand');local shared=RS:WaitForChild('
 local gui=Instance.new('ScreenGui');gui.Name='BeastboundHUD';gui.ResetOnSpawn=false;gui.Parent=P:WaitForChild('PlayerGui')
 local state,bond,selected,chosen,slot=nil,nil,nil,nil,1
 local function send(a,b) remote:FireServer(a,b) end
-local function style(o,color) o.BackgroundColor3=color or Color3.fromRGB(26,37,54);local c=Instance.new('UICorner');c.CornerRadius=UDim.new(0,9);c.Parent=o;local st=Instance.new('UIStroke');st.Color=Color3.fromRGB(12,18,29);st.Thickness=3;st.Parent=o end
+local function style(o,color) o.BackgroundColor3=color or Color3.fromRGB(26,37,54);local c=Instance.new('UICorner');c.CornerRadius=UDim.new(0,9);c.Parent=o;local st=Instance.new('UIStroke');st.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;st.Color=Color3.fromRGB(12,18,29);st.Thickness=3;st.Parent=o end
 local function frame(parent,size,pos,color) local f=Instance.new('Frame');f.Size=size;f.Position=pos;style(f,color);f.Parent=parent;return f end
 local function label(parent,t,size,pos) local l=Instance.new('TextLabel');l.Size=size;l.Position=pos;l.BackgroundTransparency=1;l.Text=t;l.TextColor3=Color3.new(1,1,1);l.Font=Enum.Font.GothamBold;l.TextScaled=true;l.TextWrapped=true;l.Parent=parent;return l end
-local function button(parent,t,size,pos,fn,color) local b=Instance.new('TextButton');b.Size=size;b.Position=pos;b.Text=t;b.TextColor3=Color3.new(1,1,1);b.Font=Enum.Font.GothamBold;b.TextScaled=true;b.TextWrapped=true;style(b,color or Color3.fromRGB(61,91,135));b.Parent=parent;b.Activated:Connect(fn);return b end
+local function button(parent,t,size,pos,fn,color) local b=Instance.new('TextButton');b.Size=size;b.Position=pos;b.Text=t;b.TextColor3=Color3.new(1,1,1);b.Font=Enum.Font.GothamBold;b.TextScaled=true;b.TextWrapped=true;Instance.new('UITextSizeConstraint',b).MaxTextSize=18;style(b,color or Color3.fromRGB(61,91,135));b.Parent=parent;b.Activated:Connect(fn);return b end
 local function active() return state and state.creatures[state.active] end
 local function slots() local g=active();return g and (g.slots or {'Bolt','Burst','Mend','Rush'}) or {} end
 -- Companion HUD. Keep every displayed stat tied to the latest server snapshot.
@@ -96,21 +96,138 @@ for i,a in ipairs(commands) do button(bar,a[1],UDim2.new(.158,0,0,40),UDim2.new(
 local panel=frame(gui,UDim2.new(.88,0,.72,0),UDim2.new(.06,0,.13,0));panel.Visible=false
 local content=Instance.new('Frame');content.BackgroundTransparency=1;content.Size=UDim2.new(1,-20,1,-60);content.Position=UDim2.fromOffset(10,50);content.Parent=panel
 local mode='Inventory';local rebuild
-button(panel,'Creatures',UDim2.fromOffset(110,36),UDim2.fromOffset(10,7),function() mode='Inventory';rebuild() end)
-button(panel,'Power tree',UDim2.fromOffset(110,36),UDim2.fromOffset(128,7),function() mode='Tree';rebuild() end)
-button(panel,'Close',UDim2.fromOffset(70,36),UDim2.new(1,-80,0,7),function() panel.Visible=false end)
+button(panel,'Creatures',UDim2.new(.34,-10,0,36),UDim2.fromOffset(8,7),function() mode='Inventory';rebuild() end)
+button(panel,'Power tree',UDim2.new(.34,-10,0,36),UDim2.new(.34,6,0,7),function() mode='Tree';rebuild() end)
+button(panel,'Close',UDim2.new(.23,-8,0,36),UDim2.new(.77,0,0,7),function() panel.Visible=false end)
 local branches={'Offense','Defense','Mobility','Elemental','Utility','Evolution'}
 local colors={Color3.fromRGB(184,65,57),Color3.fromRGB(55,112,185),Color3.fromRGB(174,133,43),Color3.fromRGB(135,74,190),Color3.fromRGB(46,142,92),Color3.fromRGB(193,99,45)}
 local zoom=1
 local lastTree
 local pan=Vector2.zero
+local inspected,preview,roster
+local rosterY=0
+local function field(parent,text,x,y,w,h,color,maxSize)
+ local l=label(parent,text,UDim2.fromScale(w,h),UDim2.fromScale(x,y))
+ l.TextColor3=color
+ local cap=Instance.new('UITextSizeConstraint',l)
+ cap.MaxTextSize=maxSize
+ return l
+end
+
+local function drawJournal()
+ local index=inspected or state.active
+ local g=state.creatures[index]
+ if not g then index=state.active;g=active() end
+ local accent=C.Colors[g.element]
+ local isActive=index==state.active
+ field(content,string.format('ROSTER   %02d / 12',#state.creatures),0,0,.31,.08,gold,14)
+ roster=Instance.new('ScrollingFrame')
+ roster.Name='Roster'
+ roster.BackgroundTransparency=1
+ roster.BorderSizePixel=0
+ roster.ScrollBarThickness=4
+ roster.ScrollBarImageColor3=gold
+ roster.Size=UDim2.fromScale(.32,.9)
+ roster.Position=UDim2.fromScale(0,.1)
+ roster.CanvasSize=UDim2.fromOffset(0,#state.creatures*78+6)
+ roster.Parent=content
+ for i,v in ipairs(state.creatures) do
+  local tint=C.Colors[v.element]
+  local card=button(roster,'',UDim2.new(1,-14,0,68),UDim2.fromOffset(4,4+(i-1)*78),function()
+   inspected=i
+   rebuild()
+  end,i==index and ink:Lerp(tint,.24) or ink)
+  edge(card,i==index and gold or ink:Lerp(tint,.38))
+  field(card,v.species..'   Lv. '..v.level,.04,.09,.92,.36,Color3.new(1,1,1),17)
+  field(card,(i==state.active and 'ACTIVE   •   ' or '')..v.element,.04,.53,.92,.31,tint,13)
+ end
+ roster.CanvasPosition=Vector2.new(0,rosterY)
+ local page=frame(content,UDim2.fromScale(.66,.99),UDim2.fromScale(.34,0),ink)
+ edge(page,accent:Lerp(ink,.4))
+ local wash=Instance.new('UIGradient',page)
+ wash.Rotation=90
+ page.BackgroundColor3=Color3.new(1,1,1)
+ wash.Color=ColorSequence.new(ink:Lerp(accent,.23),ink)
+ field(page,g.species..'   /   Lv. '..g.level,.02,.015,.96,.083,gold,24)
+ field(page,g.element..'   +   '..g.secondary..'     •     '..g.trait,.03,.105,.94,.055,frost,15)
+ local vp=Instance.new('ViewportFrame')
+ vp.Name='Portrait'
+ vp.BackgroundTransparency=1
+ vp.Size=UDim2.fromScale(.96,.39)
+ vp.Position=UDim2.fromScale(.02,.16)
+ vp.Ambient=Color3.fromRGB(175,186,205)
+ vp.LightColor=Color3.fromRGB(255,236,205)
+ vp.LightDirection=Vector3.new(-1,-1,1)
+ vp.Parent=page
+ local rig=Rig.new(g.species,accent,g.seed)
+ rig.model.Parent=vp
+ Rig.pose(rig,Vector3.zero,0,false,false,0)
+ local cam=Instance.new('Camera',vp)
+ cam.FieldOfView=32
+ vp.CurrentCamera=cam
+ local function focus()
+  local aspect=vp.AbsoluteSize.X/math.max(1,vp.AbsoluteSize.Y)
+  local distance=math.max(11.6,15/math.max(.5,aspect))
+  local center=Vector3.new(0,2.05,0)*rig.scale
+  cam.CFrame=CFrame.lookAt(center+Vector3.new(.82,.24,-.65).Unit*distance*rig.scale,center)
+ end
+ vp:GetPropertyChangedSignal('AbsoluteSize'):Connect(focus)
+ focus()
+ preview={rig=rig,age=0,elapsed=0,speed=({Bear=1.7,Wolf=2.25,Fox=3})[g.species]}
+ local needed=g.level*50
+ field(page,string.format('%d / %d XP',g.xp,needed),.05,.55,.9,.055,frost,14)
+ local track=frame(page,UDim2.fromScale(.84,.016),UDim2.fromScale(.08,.62),ink)
+ edge(track,ink)
+ local fill=Instance.new('Frame',track)
+ fill.Name='Progress'
+ fill.BorderSizePixel=0
+ fill.Size=UDim2.fromScale(math.clamp(g.xp/needed,0,1),1)
+ fill.BackgroundColor3=accent
+ Instance.new('UICorner',fill)
+ preview.mastery=g.mastery or 0
+ preview.info=field(page,string.format('%d skill points     •     %d mastery',g.points,g.mastery or 0),.03,.66,.94,.062,gold,16)
+ field(page,'Genetic seed   '..g.seed,.04,.74,.92,.048,frost,12)
+ local action=button(page,'',UDim2.fromScale(.86,.128),UDim2.fromScale(.07,.835),function()
+  if isActive then mode='Tree';rebuild()
+  elseif state.summoned then panel.Visible=false;notify('Dismiss your companion before switching.')
+  elseif workspace:GetServerTimeNow()>=(state.lockUntil or 0) then send('Select',index) end
+ end,ink:Lerp(accent,.3))
+ edge(action,accent)
+ local cap=action:FindFirstChildOfClass('UITextSizeConstraint')
+ cap.MaxTextSize=17
+ action.Text=isActive and 'View powers' or state.summoned and 'Close to dismiss companion' or
+  workspace:GetServerTimeNow()<(state.lockUntil or 0) and 'Combat locked' or 'Set active'
+end
+
+-- Only animate the inspected rig. Keep paws planted and pivot around joints.
+local function animateJournal(dt)
+ if not preview or not panel.Visible or mode~='Inventory' then return end
+ local p=preview
+ p.elapsed+=dt
+ if p.elapsed<1/30 then return end
+ p.age+=p.elapsed
+ p.elapsed=0
+ local r=p.rig
+ local t=p.age*p.speed
+ local breath=CFrame.new(0,.048*math.sin(t)*r.scale,0)
+ local neck=CFrame.new(Vector3.new(0,2.6,-1.36)*r.scale)
+ local base=CFrame.new(Vector3.new(0,2.2,1.95)*r.scale)
+ local head=breath*neck*CFrame.Angles(.045*math.sin(t),.17*math.sin(t*.55),0)*neck:Inverse()
+ local tail=breath*base*CFrame.Angles(.06*math.cos(t),.27*math.sin(t*1.4),0)*base:Inverse()
+ for _,part in ipairs(r.parts) do
+  if not part.g or part.g=='head' or part.g=='tail' then
+   local transform=part.g=='head' and head or part.g=='tail' and tail or breath
+   part.p.CFrame=transform*part.cf
+  end
+ end
+end
 rebuild=function()
+ preview=nil
+ if roster then rosterY=roster.CanvasPosition.Y;roster=nil end
  if lastTree then pan=lastTree.CanvasPosition;lastTree=nil end
  content:ClearAllChildren();local g=active();if not g then label(content,'Your journal is empty. Tame a creature first!',UDim2.fromScale(1,1),UDim2.new());return end
  if mode=='Inventory' then
- local scroll=Instance.new('ScrollingFrame');scroll.Size=UDim2.fromScale(.5,1);scroll.CanvasSize=UDim2.fromOffset(0,math.ceil(#state.creatures/2)*150);scroll.BackgroundTransparency=1;scroll.Parent=content
- for i,v in ipairs(state.creatures) do local card=button(scroll,'',UDim2.new(.47,0,0,140),UDim2.new((i-1)%2*.49,0,0,math.floor((i-1)/2)*150),function() send('Select',i) end,i==state.active and Color3.fromRGB(137,102,43) or C.Colors[v.element]:Lerp(Color3.fromRGB(25,35,50),.7));local vp=Instance.new('ViewportFrame');vp.Size=UDim2.new(1,0,0,98);vp.BackgroundTransparency=1;vp.Parent=card;local rig=Rig.new(v.species,C.Colors[v.element],v.seed);rig.model.Parent=vp;Rig.pose(rig,Vector3.zero,0,false,false,0);local cam=Instance.new('Camera');cam.CFrame=CFrame.lookAt(Vector3.new(7,4,-8)*rig.scale,Vector3.new(0,1.8,0)*rig.scale);cam.Parent=vp;vp.CurrentCamera=cam;label(card,v.species..'  Lv '..v.level,UDim2.new(1,0,0,38),UDim2.fromOffset(0,100)) end
- label(content,g.species..'\n'..g.element..' + '..g.secondary..'\n'..g.trait..'\nLevel '..g.level..'  |  XP '..g.xp..'\nSkill points '..g.points..'\nGenetic seed '..g.seed..'\nDismiss before switching or equipping.',UDim2.fromScale(.48,.85),UDim2.fromScale(.51,.05))
+ drawJournal()
  else
  local scroll=Instance.new('ScrollingFrame')
  lastTree=scroll
@@ -200,13 +317,14 @@ end
 gui:GetPropertyChangedSignal('AbsoluteSize'):Connect(layout)
 layout()
 panel:GetPropertyChangedSignal('Visible'):Connect(function()
+ if not panel.Visible then inspected=nil;preview=nil end
  hud.Visible=not panel.Visible
  bar.Visible=not panel.Visible
  notice.Visible=not panel.Visible
 end)
 local challenge=frame(gui,UDim2.new(.55,0,0,170),UDim2.new(.225,0,.32,0));challenge.Visible=false;local bondText=label(challenge,'',UDim2.new(1,0,0,55),UDim2.new());local track=frame(challenge,UDim2.new(.9,0,0,22),UDim2.new(.05,0,0,65));local zone=frame(track,UDim2.fromScale(.3,1),UDim2.new(),Color3.fromRGB(68,190,100));local marker=frame(track,UDim2.new(0,5,1,8),UDim2.new(),Color3.new(1,1,1));button(challenge,'BOND · SPACE',UDim2.new(.7,0,0,50),UDim2.new(.15,0,0,105),function() send('BondHit') end)
-local signature='';remote.OnClientEvent:Connect(function(kind,s) if kind=='Bond' then panel.Visible=false;bond=s;challenge.Visible=true;zone.Size=UDim2.fromScale(s.width*2,1);zone.Position=UDim2.fromScale(s.center-s.width,0);bondText.Text='Trust '..s.trust..' / '..(s.difficulty+2)..'  |  Stress '..s.stress..' / 3';return elseif kind=='BondEnd' then bond=nil;challenge.Visible=false;notify(s);return elseif kind~='State' then return end;state=s;local g=active();updateHud(s,g);if s.message then notify(s.message) end;local sig=g and (tostring(s.active)..':'..#s.creatures..':'..g.points..':'..table.concat(slots(),',')) or 'empty';if sig~=signature then signature=sig;if panel.Visible then rebuild() end end end)
+local signature='';remote.OnClientEvent:Connect(function(kind,s) if kind=='Bond' then panel.Visible=false;bond=s;challenge.Visible=true;zone.Size=UDim2.fromScale(s.width*2,1);zone.Position=UDim2.fromScale(s.center-s.width,0);bondText.Text='Trust '..s.trust..' / '..(s.difficulty+2)..'  |  Stress '..s.stress..' / 3';return elseif kind=='BondEnd' then bond=nil;challenge.Visible=false;notify(s);return elseif kind~='State' then return end;if state and state.active~=s.active then inspected=nil end;state=s;local g=active();updateHud(s,g);if s.message then notify(s.message) end;local sig=g and (tostring(s.active)..':'..#s.creatures..':'..g.points..':'..g.level..':'..g.xp..':'..tostring(s.summoned)..':'..tostring((s.lockUntil or 0)>workspace:GetServerTimeNow())..':'..table.concat(slots(),',')) or 'empty';if sig~=signature then signature=sig;if panel.Visible then rebuild() end elseif preview and g and (not inspected or inspected==s.active) and preview.mastery~=(g.mastery or 0) then preview.mastery=g.mastery or 0;preview.info.Text=string.format('%d skill points     •     %d mastery',g.points,preview.mastery) end end)
 local mouse=P:GetMouse();mouse.Button1Down:Connect(function() local m=mouse.Target and mouse.Target:FindFirstAncestorOfClass('Model');if m and m:GetAttribute('WildIndex') then selected=m:GetAttribute('WildIndex');notify('Target: '..m.Name) end end)
 Input.InputBegan:Connect(function(i,processed) if processed then return end;local k=i.KeyCode.Name;if bond and k=='Space' then send('BondHit');return end;if k=='I' then toggle('Inventory');return elseif k=='K' then toggle('Tree');return end;local map={T=1,E=2,F=3,G=4,X=5,B=6};if map[k] then local a=commands[map[k]];send(a[2],a[2]=='Attack' and selected or nil) end;local index=({One=1,Two=2,Three=3,Four=4})[k];if index and slots()[index] then send('Power',slots()[index]) end end)
-Run.RenderStepped:Connect(function() local now=workspace:GetServerTimeNow();if bond then local phase=(math.max(0,now-bond.start)*(.65+bond.difficulty*.16))%2;marker.Position=UDim2.fromScale(1-math.abs(phase-1),0) end;for i,b in ipairs(buttons) do local id=slots()[i];local a=id and (C.Nodes[id] or C.Powers[id]);local remain=id and state and math.max(0,(state.cd[id] or 0)-now) or 0;b.Text=a and (i..' · '..(a.name or id)..'\n'..(remain>0 and string.format('%.1fs',remain) or a.cost..' energy')) or i..' · Locked';b.BackgroundColor3=a and remain==0 and state.summoned and state.energy>=a.cost and C.Colors[active().element]:Lerp(Color3.fromRGB(30,40,60),.45) or Color3.fromRGB(55,60,72) end end)
+Run.RenderStepped:Connect(function(dt) animateJournal(dt or 0);local now=workspace:GetServerTimeNow();if bond then local phase=(math.max(0,now-bond.start)*(.65+bond.difficulty*.16))%2;marker.Position=UDim2.fromScale(1-math.abs(phase-1),0) end;for i,b in ipairs(buttons) do local id=slots()[i];local a=id and (C.Nodes[id] or C.Powers[id]);local remain=id and state and math.max(0,(state.cd[id] or 0)-now) or 0;b.Text=a and (i..' · '..(a.name or id)..'\n'..(remain>0 and string.format('%.1fs',remain) or a.cost..' energy')) or i..' · Locked';b.BackgroundColor3=a and remain==0 and state.summoned and state.energy>=a.cost and C.Colors[active().element]:Lerp(Color3.fromRGB(30,40,60),.45) or Color3.fromRGB(55,60,72) end end)
 send('Sync');task.delay(3,function() send('Sync') end)
