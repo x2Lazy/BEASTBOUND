@@ -3,3 +3,17 @@
 /*.rbxl
 /*.rbxlx
 *.lock
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.blend[0-9]*
+__pycache__/
+*.pyc
+/build/
+/dist/
+/captures/
+/audio/private/
+*.microprofile
