@@ -490,11 +490,14 @@ end
 local function move(r,goal,dt,attack)
  if not attack and not r.velocity and (goal-r.position).Magnitude<.2 then return end
  local delta=flat(goal-r.position);local now=workspace:GetServerTimeNow();local speed=C.Species[r.g.species].speed*((r.slowUntil or 0)>now and .5 or 1)*((r.hasteUntil or 0)>now and 1.5 or 1);if r.pace then speed=r.pace elseif not r.owner and not r.enemy and not r.chasing then speed*=.36 end; local desired=delta.Magnitude>1.2 and delta.Unit*math.min(speed,delta.Magnitude*4) or Vector3.zero
- r.velocity=(r.velocity or Vector3.zero):Lerp(desired,1-math.exp(-10*dt));if delta.Magnitude<1.2 then r.velocity=Vector3.zero end;local step=r.velocity*dt;if step.Magnitude>delta.Magnitude then step=delta end;local pos=r.position;local yaw=r.yaw
+ local wandering=r.trail and not attack and not r.enemy and not r.chasing and not r.claimed and not r.trainer and r.activity==r.trail.state
+ local easing=wandering and (r.role=="Sky" and 2.1 or r.role=="Water" and 2.8 or 5) or 10
+ r.velocity=(r.velocity or Vector3.zero):Lerp(desired,1-math.exp(-easing*dt));if delta.Magnitude<1.2 then r.velocity=Vector3.zero end;local step=r.velocity*dt;if step.Magnitude>delta.Magnitude then step=delta end;local pos=r.position;local yaw=r.yaw
  if r.role=="Water" or r.role=="Sky" then pos=Frontier.advance(r,step,dt,now)
  elseif step.Magnitude>.01 and not blocked(r,step.Unit*(step.Magnitude+1.1)) then local nextPos=ground(pos+step);if math.abs(nextPos.Y-pos.Y)<2 then pos=Vector3.new(nextPos.X,pos.Y+(nextPos.Y-pos.Y)*(1-math.exp(-15*dt)),nextPos.Z) end end
+ if wandering and r.velocity.Magnitude>.2 then desired=r.velocity end
  if attack and r.face then local f=flat(r.face-pos);if f.Magnitude>.1 then desired=f end end
- if desired.Magnitude>.1 then local target=math.atan2(-desired.X,-desired.Z);local diff=math.atan2(math.sin(target-yaw),math.cos(target-yaw));yaw+=diff*(1-math.exp(-12*dt)) end
+ if desired.Magnitude>.1 then local target=math.atan2(-desired.X,-desired.Z);local diff=math.atan2(math.sin(target-yaw),math.cos(target-yaw));yaw+=diff*(1-math.exp(-(wandering and 5 or 12)*dt)) end
  Rig.pose(r,pos,yaw,flat(pos-r.position).Magnitude>.01,attack,dt)
 end
 local function route(r,goal)

@@ -113,7 +113,7 @@ Run.RenderStepped:Connect(function(dt)
   if r.full and r.charm~=m:GetAttribute("Charm") then drop(r) end
   if not installed and r.want and not r.full then
    r.charm=m:GetAttribute("Charm")
-   r.detail,r.full=Carving.build(m.Name,r.scale,m:GetAttribute("CoatOverride"),m:GetAttribute("Stage"),m:GetAttribute("Path"),r.charm)
+   r.detail,r.full=Carving.build(m.Name,r.scale,m:GetAttribute("CoatOverride"),m:GetAttribute("Stage"),m:GetAttribute("Path"),r.charm,m:GetAttribute("CoatSeed"))
    if r.full then
     for p in pairs(r.parts) do if p.Parent then p.LocalTransparencyModifier=1 end end
     r.detail.Parent=detailFolder;r.elapsed=.25;installed=true
@@ -145,7 +145,7 @@ Run.RenderStepped:Connect(function(dt)
   if flying then
    local freq=form=="insect" and 5.8 or form=="bird" and 2.55 or 1.12
    beat=now*freq*6.283+sc*8
-   local glide=form=="insect" and 0 or math.clamp((math.sin(now*.97+sc*13)-.24)*2,0,1)
+   local glide=form=="insect" and 0 or m:GetAttribute("Activity")=="Gliding" and .88 or math.clamp((math.sin(now*.97+sc*13)-.24)*2,0,1)
    amp=(1-glide*.94)*(form=="insect" and .57 or .91)
    local bank=math.clamp(r.cf:VectorToObjectSpace(target.LookVector).X*2.9,-.48,.48)
    local lift=m:GetAttribute("Role")=="Sky" and 0 or 1.1

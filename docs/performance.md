@@ -29,3 +29,9 @@ The scheduled runs found the live MicroProfiler inactive. An additional desktop 
 ## Expanse field sample
 
 A four-second Studio sample at Starfall, 1511 × 803, recorded 192 frames, 47.83 FPS, 19.10 ms median frame, 33.07 ms p95 and 91.18 ms maximum. There were 10,289 parts and 422 meshes in the client view of the workspace. The lake scenery folder contained 146 local items. Window focus was unverified. This sample does not certify 60 FPS or isolate the effect of the larger terrain. Repeat with foreground focus, production data, two clients and physical mobile hardware. Studio reported an asset-type mismatch for ID 203785492. No direct reference to that ID was found in project scripts.
+
+## Tracks · Starfall mini update
+
+At 1318 × 803 in Studio, Always high enabled, the original client exceeded 1,000 trail grove folders while idle. Removing only duplicate instances in the test brought the next six-second sample to 45.8 FPS. After the cache fix the count held at 25 on full graphics at Oakheart, Rimeglass and Starfall. A stationary camera test kept 884 local scenery descendants before and after the measurement.
+
+Short Starfall samples ranged from 28.8–33.1 FPS before and 35.9–48.9 after. Studio reset the scripted camera between some measurements and wildlife moved. These observations do not establish a controlled speedup or 60 FPS on player devices. Only the final seven-second camera hold explicitly verified an unchanged camera transform. No graphics reductions were applied.

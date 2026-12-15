@@ -131,19 +131,21 @@ local function grove(cx,cz,light)
  end
  return pack
 end
-local previousLight
+local previousLight,lastX,lastZ
 local function stream(pos)
  local light=player:GetAttribute("ReducedFX")
  local x,z=math.floor(pos.X/112),math.floor(pos.Z/112)
+ if x==lastX and z==lastZ and previousLight==light then return end
+ lastX,lastZ=x,z
  local span=light and 1 or 2
  for key,v in pairs(patches) do
-  if previousLight~=light or math.abs(key.X-x)>span or math.abs(key.Y-z)>span then v:Destroy();patches[key]=nil end
+  if previousLight~=light or math.abs(v.x-x)>span or math.abs(v.z-z)>span then v.model:Destroy();patches[key]=nil end
  end
  previousLight=light
  for i=x-span,x+span do
   for j=z-span,z+span do
-   local key=Vector2.new(i,j)
-   if not patches[key] then patches[key]=grove(i,j,light);task.wait() end
+   local key=i..":"..j
+   if not patches[key] then patches[key]={model=grove(i,j,light),x=i,z=j};task.wait() end
   end
  end
 end

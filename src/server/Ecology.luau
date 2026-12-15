@@ -1,5 +1,6 @@
 -- Strategic decisions run twice per second. Movement still uses the server's
 -- normal collision and routing code. Wildlife encounters never award player XP.
+local explore=require(script.Parent.TrailSense)
 local E={}
 local A=require(game.ReplicatedStorage.BeastboundShared.Atlas)
 local V=Vector3.new
@@ -61,13 +62,7 @@ function E.start(ctx)
   return b
  end
  local function daily(w,now,rain,dark)
-  if w.index>=130 then
-   local theta=now*.32+w.index
-   local sky=w.role=="Sky"
-   local radius=sky and 24 or w.role=="Water" and 9 or 6
-   act(w,sky and "Soaring" or w.role=="Water" and "Swimming" or "Foraging",w.home+V(math.cos(theta),0,math.sin(theta))*radius,sky and 10 or 4)
-   return
-  end
+  if w.index>=130 then return explore(ctx,w,now,act) end
   local b=needs(w,now,rain)
   local role=w.role
   local camp=A.camps[w.zone]
@@ -98,11 +93,8 @@ function E.start(ctx)
   elseif role=="Herd" or role=="Pack" then
    local lead=wild[w.index-1]
    if lead and not lead.trainer then act(w,role=="Herd" and "Herding" or "Patrolling",lead.position+V(5,0,4),7) end
-  elseif w.g.temper==2 and now%24<9 then
-   local a=now*.23+w.index
-   act(w,"Marking territory",w.home+V(math.cos(a)*9,0,math.sin(a)*9),6)
-  elseif role=="Moonlit" then
-   act(w,"Moonlit",w.home+V(12*math.sin(now*.2),0,10*math.cos(now*.2)),8)
+  elseif not w.boss then
+   explore(ctx,w,now,act)
   end
  end
  local function hunt(w,now)
