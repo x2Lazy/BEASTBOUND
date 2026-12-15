@@ -56,55 +56,15 @@ function Sky.inspect(vp,rig,cam)
 end
 local function emblem(p,id)
  if Art.add(p,id,U(.04,.265),U(.92,.415)) then return end
- if require(script.Parent.ForgeIcons)(p,id) then return end
+
  local vp=Instance.new("ViewportFrame",p);vp.BackgroundTransparency=1;vp.Size=U(.94,.41);vp.Position=U(.03,.25)
  vp.Ambient=H("C8DCF8");vp.LightColor=H("FFECCE")
  local camera=Instance.new("Camera",vp);camera.CFrame=CFrame.lookAt(V.new(1.3,1.3,6),V.zero);camera.FieldOfView=43;vp.CurrentCamera=camera
  require(RS.Charms)(vp,id,1,CFrame.identity)
 end
 function Sky.start(gui,remote)
- local screen=Instance.new("ScreenGui",gui.Parent);screen.IgnoreGuiInset=true;screen.Name="Skytrail";screen.ResetOnSpawn=false;screen.DisplayOrder=15
- local welcome=card(screen,"Welcome",0,0,1,1,"258CDF")
- welcome:FindFirstChildOfClass("UICorner"):Destroy()
- local bg=Art.add(welcome,"Valley",U(0,0),U(1,1))
- if not bg then
-  local vp=Instance.new("ViewportFrame",welcome);vp.Size=U(.5,.84);vp.Position=U(.49,.09);vp.BackgroundTransparency=1
-  local pet=Rig.new("Sabertooth",H("FFBC54"),409)
-  Rig.pose(pet,V.zero,0,false,false,0);pet.model.Parent=vp
-  local cam=Instance.new("Camera",vp);cam.FieldOfView=43;vp.CurrentCamera=cam
-  cam.CFrame=CFrame.lookAt(V.new(-6,5,-9)*pet.scale,V.yAxis*2*pet.scale)
- end
- local veil=Instance.new("Frame",welcome);veil.BorderSizePixel=0;veil.BackgroundColor3=H("041C23");veil.Size=U(1,1)
- local wash=Instance.new("UIGradient",veil)
- wash.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.12),NumberSequenceKeypoint.new(.32,.36),NumberSequenceKeypoint.new(.65,1),NumberSequenceKeypoint.new(1,1)})
- local function heading(t,y,w,h,color,cap)
-  local l=title(welcome,t,.063,y,w,h,color);l.TextXAlignment=Enum.TextXAlignment.Left
-  l:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize=cap
-  return l
- end
- heading("O A K H E A R T     /     0 . 4 1 1",.259,.435,.036,"FFCB60",18)
- local logo=heading("BEASTBOUND",.305,.454,.137,"FFF6D7",112)
- local shine=Instance.new("UIGradient",logo);shine.Rotation=90;shine.Color=ColorSequence.new(H("FFFFFF"),H("FFC569"))
- local hint=heading("Gathering companions…",.458,.38,.086,"C9F4E3",25)
- local ready=false
- local play=button(welcome,"LOADING",.064,.592,.166,.086,"FFCB60",function()
-  if not ready then return end
-  gui:SetAttribute("Welcome",false);welcome:Destroy();Art.releaseValley()
- end)
- play.TextColor3=H("113238")
- gui:SetAttribute("Welcome",true)
- local help=button(welcome,"How to play",.241,.592,.166,.086,"AAEFD4",function()
-  hint.Text="Find a gentle beast. Tap Tame, watch the calls and repeat them in order."
- end)
- help.TextColor3=H("103238")
- heading("THE LIVING KINGDOM",.902,.38,.032,"AEE7CF",14)
- play.Parent:FindFirstChildOfClass("UIStroke").Color=H("FFECAE")
- for i=1,15 do
-  local mote=Instance.new("Frame",welcome)
-  mote.BorderSizePixel=0;mote.BackgroundColor3=H("FFEB94");mote.Rotation=45
-  mote.Position=U(.46+(i*.19)%.53,.68+(i*.173)%.31);mote.Size=UDim2.fromOffset(2+i%4,2+i%4)
-  Tween:Create(mote,TweenInfo.new(3+i%5,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),{Position=mote.Position-UDim2.fromScale(.02,.13),BackgroundTransparency=1}):Play()
- end
+ local screen=Instance.new("ScreenGui",gui.Parent);screen.ScreenInsets=Enum.ScreenInsets.CoreUISafeInsets;screen.Name="Skytrail";screen.ResetOnSpawn=false;screen.DisplayOrder=15
+ require(script.Parent.UIController).mount(gui,remote)
  local shade=Instance.new("Frame",screen)
  shade.Size=U(1,1);shade.BackgroundColor3=H("091534");shade.BackgroundTransparency=.33
  shade.Visible=false;shade.Active=true
@@ -140,9 +100,6 @@ function Sky.start(gui,remote)
   if kind=="Bond" or kind=="Ranger" or kind=="Market" then close() end
   if kind~="State" then return end
   if s.creatures then current=s.creatures[s.active] end
-  if not ready then
-   ready=true;play.Text="Play";hint.Text="Your adventure starts in Oakheart."
-  end
   local count=0
   for _ in pairs(s.seals or {}) do count+=1 end
   sub.Text=current and (current.species.."   •   Cosmetic charms   •   "..count.." / 7 seals") or "Bond a companion to equip charms."

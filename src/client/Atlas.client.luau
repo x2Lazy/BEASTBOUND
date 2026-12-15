@@ -9,6 +9,9 @@ local screen=Instance.new("ScreenGui",hud.Parent)
 screen.Name="VerdantAtlas"
 screen.ResetOnSpawn=false
 screen.DisplayOrder=4
+local function syncVisibility() screen.Enabled=not hud:GetAttribute("Welcome") end
+hud:GetAttributeChangedSignal("Welcome"):Connect(syncVisibility)
+syncVisibility()
 local V,U,D=Vector2.new,UDim2.fromScale,UDim2.fromOffset
 local ink,cream,gold,sea=Color3.fromHex("103440"),Color3.fromHex("FFF4DA"),Color3.fromHex("F4CD86"),Color3.fromHex("70E8BD")
 local function box(parent,name,pos,size,color,kind)

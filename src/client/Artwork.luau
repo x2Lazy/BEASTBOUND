@@ -1,67 +1,54 @@
--- One editable texture per atlas, shared by all cards. No HTTP or external asset IDs.
-local Asset=game:GetService("AssetService")
-local Encoding=game:GetService("EncodingService")
+-- The vector paths use a 24-unit grid shared with the Figma components.
+local paths={Journal={{3,4,11,6,13,6,21,4,21,18,13,20,11,20,3,18,3,4},{12,6,12,20}},
+Map={{2,5,9,3,15,6,22,4,22,19,15,21,9,18,2,20,2,5},{9,3,9,18},{15,6,15,21}},
+Pack={{5,8,8,5,16,5,19,8,20,21,4,21,5,8},{9,5,9,2,15,2,15,5},{8,17,8,13,16,13,16,17}},
+Heart={{12,21,2,11,2,6,6,3,10,4,12,7,14,4,18,3,22,6,22,11,12,21}},
+Bolt={{14,2,4,14,11,14,9,22,20,9,13,9,14,2}},
+Leaf={{4,17,4,11,10,5,21,3,19,14,13,20,7,20,4,17},{2,22,15,9}},
+Ice={{12,2,12,22},{3,7,21,17},{3,17,21,7},{9,4,12,7,15,4},{9,20,12,17,15,20}},
+Rush={{2,7,12,7,8,3,16,3,22,12,16,21,8,21,12,17,2,17},{5,12,16,12}},
+Crown={{2,6,7,11,12,3,17,11,22,6,19,18,5,18,2,6},{6,21,18,21}},
+Crest={{2,2,9,7,12,5,15,7,22,2,20,15,12,22,4,15,2,2},{6,11,10,13},{18,11,14,13},{10,17,14,17,12,19,10,17}}}
+local atlas
+local cells={}
 local A={}
-local cache={}
-local names={Journal=0,Bolt=1,Pack=2,Map=3,Heart=4,Rush=5,Crown=6,Leaf=7,Ice=8}
-local charms={Bell=0,Sun=1,Prism=2}
-local function decode(name,w,h)
- local data
- if name=="Valley" then
-  data=require(script.Parent.Valley0)..require(script.Parent.Valley1)..require(script.Parent.Valley2)
- else data=require(script.Parent:WaitForChild(name)) end
- local bytes=Encoding:Base64Decode(buffer.fromstring(data))
- assert(buffer.len(bytes)==w*h*2)
- local rgba=buffer.create(w*h*4)
- for i=0,w*h-1 do
-  local v=buffer.readu16(bytes,i*2)
-  local r=bit32.rshift(v,11)*255/31
-  local g=bit32.extract(v,5,6)*255/63
-  local b=bit32.band(v,31)*255/31
-  local a=255
-  if name=="Symbols" then
-   local chroma=math.min(r,b)-g
-   a=255*math.clamp((186-chroma)/123,0,1)
-   if chroma>60 then r=math.max(0,r-255+a);b=math.max(0,b-255+a) end
-  elseif name=="Trinkets" then
-   local peak=math.max(r,g,b)
-   a=255*math.clamp(math.max(peak-math.min(r,g,b)-18,peak-168)/26,0,1)
+local function raster()
+ local img=game:GetService("AssetService"):CreateEditableImage({Size=Vector2.new(240,96)})
+ if not img then return end
+ local white=Color3.new(1,1,1)
+ local ix=0
+ for name,lines in paths do
+  local offset=Vector2.new(ix%5,math.floor(ix/5))*48
+  cells[name]=offset
+  ix+=1
+  for _,l in lines do
+  for i=1,#l-2,2 do
+   local a,b=Vector2.new(l[i],l[i+1])*2,Vector2.new(l[i+2],l[i+3])*2
+   for j=0,math.ceil((a-b).Magnitude) do
+    img:DrawCircle(offset+a:Lerp(b,j/math.ceil((a-b).Magnitude)),2,white,0,Enum.ImageCombineType.Overwrite)
+   end
   end
-  buffer.writeu32(rgba,i*4,bit32.bor(r,bit32.lshift(g,8),bit32.lshift(b,16),bit32.lshift(a,24)))
  end
- local size=Vector2.new(w,h)
- local image=Asset:CreateEditableImage({Size=size})
- if image then image:WritePixelsBuffer(Vector2.zero,size,rgba) end
- return image
-end
-local function texture(name,w,h)
- if cache[name]==nil then
-  local ok,image=pcall(decode,name,w,h)
-  cache[name]=ok and image or false
  end
- return cache[name]
+ return img
 end
-function A.add(parent,key,pos,size)
- local charm=charms[key]
- local tile=charm or names[key]
- local image
- if key=="Valley" then image=texture("Valley",864,486)
- elseif charm then image=texture("Trinkets",320,320)
- else image=texture("Symbols",336,336) end
- if not image then return end
- local icon=Instance.new("ImageLabel")
- icon.Name="Art_"..key;icon.Position=pos;icon.Size=size;icon.BackgroundTransparency=1
- icon.ImageContent=Content.fromObject(image)
- if tile then
-  local count=charm and 2 or 3
-  local width=charm and 160 or 112
-  icon.ImageRectOffset=Vector2.new(tile%count*width,math.floor(tile/count)*width)
-  icon.ImageRectSize=Vector2.new(width,width);icon.ScaleType=Enum.ScaleType.Fit
- else icon.ScaleType=Enum.ScaleType.Crop end
- icon.Parent=parent
- return icon
-end
-function A.releaseValley()
- if cache.Valley then cache.Valley:Destroy();cache.Valley=nil end
+function A.add(p,k,pos,size)
+ if not paths[k] then return end
+ if atlas==nil then
+  local ok,img=pcall(raster)
+  atlas=ok and img or false
+ end
+ if not atlas then return end
+ local a=Instance.new("ImageLabel")
+ a.Name="Glyph_"..k
+ a.ImageContent=Content.fromObject(atlas)
+ a.ImageRectOffset=cells[k];a.ImageRectSize=Vector2.new(48,48)
+ a.BackgroundTransparency=1
+ a.ImageColor3=Color3.fromHex("FFD178")
+ a.ScaleType=Enum.ScaleType.Fit
+ a.Position=pos
+ a.Size=size
+ a.Parent=p
+ return a
 end
 return A
