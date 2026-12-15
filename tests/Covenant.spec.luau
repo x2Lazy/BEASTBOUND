@@ -7,6 +7,23 @@ return function(Party)
  s.r=true;assert(not Party.toggle(s,3));s.r=nil
  Party.toggle(s,3);Party.toggle(s,6)
  assert(#s.party==4 and not table.find(s.party,3) and table.find(s.party,6))
+ local http=game:GetService("HttpService")
+ for i=1,6 do s.data.creatures[i]={species="Hare",seed=i*10} end
+ assert(#Party.restore(s.data)==0)
+ local copy=http:JSONDecode(http:JSONEncode(Party.snapshot(s)))
+ assert(table.concat(Party.restore(copy),",")=="2,4,5,6")
+ local roster=copy.creatures
+ roster[2],roster[3]=roster[3],roster[2]
+ assert(table.concat(Party.restore(copy),",")=="3,4,5,6")
+ copy.active=4
+ roster[5]=nil
+ assert(table.concat(Party.restore(copy),",")=="3,6")
+ copy.formation.allies[4]=copy.formation.allies[1]
+ assert(table.concat(Party.restore(copy),",")=="3")
+ copy.formation.allies=false
+ assert(#Party.restore(copy)==0)
+ s.party={}
+ assert(#Party.restore(Party.snapshot(s))==0)
  local q={round=1,step=1,rank=1,limit=2,stress=0,open=4,close=12,token=7}
  local function roll(value,token,time)
   return Party.roll(q,token,time,{NextInteger=function() return value end})

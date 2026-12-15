@@ -7,7 +7,13 @@ local gui=Instance.new('ScreenGui');gui.Name='BeastboundHUD';gui.ResetOnSpawn=fa
 local Sky=require(script.Parent.Skytrail)
 Sky.start(gui,remote)
 local state,bond,selected,chosen,slot=nil,nil,nil,nil,1
-local function send(a,b) remote:FireServer(a,b) end
+local function send(a,b)
+ if a=="Summon" and workspace.CurrentCamera then
+  local look=workspace.CurrentCamera.CFrame.LookVector
+  if look.X^2+look.Z^2>.01 then b=math.atan2(-look.X,-look.Z) end
+ end
+ remote:FireServer(a,b)
+end
 local function style(o,color) o.BackgroundColor3=color or Color3.fromHex("283454");local c=Instance.new('UICorner');c.CornerRadius=UDim.new(0,8);c.Parent=o;local st=Instance.new('UIStroke');st.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;st.Color=Color3.fromRGB(12,18,29);st.Thickness=1;st.Color=Color3.fromRGB(73,99,120);st.Parent=o
  F.bevel(o,st)
 end
