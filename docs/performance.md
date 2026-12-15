@@ -35,3 +35,21 @@ A four-second Studio sample at Starfall, 1511 × 803, recorded 192 frames, 47.83
 At 1318 × 803 in Studio, Always high enabled, the original client exceeded 1,000 trail grove folders while idle. Removing only duplicate instances in the test brought the next six-second sample to 45.8 FPS. After the cache fix the count held at 25 on full graphics at Oakheart, Rimeglass and Starfall. A stationary camera test kept 884 local scenery descendants before and after the measurement.
 
 Short Starfall samples ranged from 28.8–33.1 FPS before and 35.9–48.9 after. Studio reset the scripted camera between some measurements and wildlife moved. These observations do not establish a controlled speedup or 60 FPS on player devices. Only the final seven-second camera hold explicitly verified an unchanged camera transform. No graphics reductions were applied.
+
+## Frame time · full detail preview
+
+The 60 FPS goal remains open. A 60 Hz frame has 16.67 ms. Short matched Studio samples on an M2 MacBook Air with 8 GB RAM, clear weather, Always high, normal effects and Automatic graphics used a 1704 × 803 viewport and 3408 × 1606 framebuffer. Studio ran client and server together. Camera warmup was 1.4 seconds, then six seconds of play or four seconds of sky.
+
+| View | FPS before → after | Median ms before → after | p95 ms before → after | After GPU median ms |
+| --- | --- | --- | --- | --- |
+| Oakheart | 43.0 → 44.0 | 22.5 → 21.5 | 33.5 → 32.6 | 22.2 |
+| Starfall | 39.8 → 40.2 | 25.5 → 25.4 | 37.7 → 37.7 | 28.7 |
+| Sky | 58.7 → 58.0 | 16.7 → 16.8 | 24.5 → 24.6 | 11.9 |
+
+These differences are too small to establish a sustained improvement. Excluded an intermediate run with a narrower viewport and 32 FPS sky. Wildlife, automatic graphics and system load vary. GPU waiting was visible in Studio and both gameplay views exceed the frame budget on the GPU alone. The Mac had roughly 8 GB of system swap in use. No attribution of that total to the game is possible here.
+
+Use tests/FrameProbe.luau in a client playtest near each view. Focus the window first. The probe rejects focus loss during sampling, view changes and reduced effects. Run three 30-second samples per scene, then a traversal and combat pass. Compare the same framebuffer, graphics level, light, weather and camera in standalone Roblox before making a release claim. Investigate terrain, grass and shadow pass costs separately. Keep visible detail intact.
+
+The Atlas comparison covered all 800,000 tile centers. Each returned identical height, water distance and path status. A terrain check across twelve lakes found twelve water hits and twelve land hits. The tile builder reuses 400 column records in place of allocating 800,000. Studio still logged an asset type warning for 203785492 during startup.
+
+Reference notes include MicroProfiler Guide, Performance Fundamentals and Developer Console and Stats.

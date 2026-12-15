@@ -5,15 +5,22 @@ local L={}
 local function sculpt()
  -- Write one tile at a time so high peaks don't dictate memory for every valley.
  local n=0
+ -- WriteVoxels consumes each tile synchronously. Retain row arrays by height
+ -- instead of allocating two new rows for every column on every pass.
+ local mats,occ,storage={},{},{}
+ for i=1,20 do mats[i]={};occ[i]={};storage[i]={} end
+ local columns={}
+ for i=1,20 do
+  columns[i]={}
+  for k=1,20 do columns[i][k]={0,M.Air,false} end
+ end
  for ix=-1600,1520,80 do
   for iz=-2000,1920,80 do
    n+=1
    if n%16==0 then task.wait() end
-   local columns={}
    local high=4
    for i=1,20 do
     local x=ix+i*4-2
-    columns[i]={}
     for k=1,20 do
      local z=iz+k*4-2
      local h,water,path=A.sample(x,z)
@@ -32,16 +39,19 @@ local function sculpt()
      end
      if cave then mat=M.Slate end
      if math.abs(x)<53 and math.abs(z)<53 and not path then mat=M.LeafyGrass end
-     columns[i][k]={h-2,mat,cave}
+     local col=columns[i][k]
+     col[1],col[2],col[3]=h-2,mat,cave
     end
    end
-   local mats,occ={},{}
+   local levels=high/4+5
    for i=1,20 do
-    local a,b={},{}
-    mats[i]=a;occ[i]=b
-    for j=1,high/4+5 do
+    local a,b=mats[i],occ[i]
+    for j=#a,levels+1,-1 do a[j]=nil;b[j]=nil end
+    for j=1,levels do
      local y=(j-1)*4-20
-     local row,amount={},{}
+     local pair=storage[i][j]
+     if not pair then pair={table.create(20),table.create(20)};storage[i][j]=pair end
+     local row,amount=pair[1],pair[2]
      a[j]=row;b[j]=amount
      for k=1,20 do
       local col=columns[i][k]

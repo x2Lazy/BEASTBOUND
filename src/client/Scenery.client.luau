@@ -33,8 +33,13 @@ local function decorate(obj)
  if zone==4 or zone==7 or zone~=1 and rng:NextNumber()>.39 then return end
  local dry=zone==5 or zone==6
  local sc=math.clamp(obj.Size.Y/17,.68,1.52)
- F.place(dry and acacia or oak,folder,p+V(0,obj.Size.Y*.02,0),Vector3.one*sc,rng:NextNumber(0,6.28))
+ seen[obj]=F.place(dry and acacia or oak,folder,p+V(0,obj.Size.Y*.02,0),Vector3.one*sc,rng:NextNumber(0,6.28))
 end
+root.ChildRemoved:Connect(function(obj)
+ local item=seen[obj]
+ seen[obj]=nil
+ if typeof(item)=="Instance" then item:Destroy() end
+end)
 root.ChildAdded:Connect(decorate)
 for _,obj in root:GetChildren() do decorate(obj) end
 local clusters={}
@@ -63,6 +68,7 @@ for i=1,740 do
  if i%65==0 then task.wait() end
 end
 local nextCheck=0
+local lastEye,lastRange
 game:GetService("RunService").Heartbeat:Connect(function()
  local now=workspace:GetServerTimeNow()
  if now<nextCheck or not workspace.CurrentCamera then return end
@@ -72,6 +78,8 @@ game:GetService("RunService").Heartbeat:Connect(function()
  end
  local eye=workspace.CurrentCamera.CFrame.Position
  local range=player:GetAttribute("ReducedFX") and 84 or 185
+ if eye==lastEye and range==lastRange then return end
+ lastEye,lastRange=eye,range
  for _,p in clusters do
   local target=(p.Position-eye).Magnitude<range and folder or nil
   if p.Parent~=target then p.Parent=target end
@@ -90,7 +98,9 @@ local function dress(id)
  local dry=id==11 or id==12 or id==17 or id==18
  local tint=Color3.fromHex(({"ADC9F5","97EAD2","FFBCE2","FFCC66","F28556","AE9AFF","CDEEFF","F7D5FA","6FCFA6","FFBE68","FF885A","A79BE4"})[id-7])
  local light=player:GetAttribute("ReducedFX")
+ local started=os.clock()
  for i=1,light and 60 or 180 do
+  if i%8==0 and os.clock()-started>.001 then task.wait();started=os.clock() end
   local a=seed:NextNumber(0,6.283)
   local r=seed:NextNumber(142,314)
   local x,z=lake.lakeX+math.cos(a)*r,lake.z+math.sin(a)*r

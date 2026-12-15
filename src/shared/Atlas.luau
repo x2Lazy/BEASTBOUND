@@ -46,6 +46,23 @@ local function distance(x,z,a,b) return math.sqrt((x-a)^2+(z-b)^2) end
 function A.brook(x)
  return -365+40*math.sin((x+137)*.013)+18*math.sin((x+137)*.025)
 end
+-- A center-distance gap over one cell diagonal cannot reverse anywhere
+-- inside that cell. Preserve catalog order for equidistant basins.
+local nearby={}
+for i=-13,12 do
+ local column={}
+ nearby[i]=column
+ for j=-16,15 do
+  local x,z=i*128+64,j*128+64
+  local closest=math.huge
+  for _,v in W.lakes do closest=math.min(closest,distance(x,z,v[1],v[2])) end
+  local items={}
+  for _,v in W.lakes do
+   if distance(x,z,v[1],v[2])<=closest+182 then table.insert(items,v) end
+  end
+  column[j]=items
+ end
+end
 function A.sample(x,z)
  local r=math.sqrt(x*x+z*z)
  if r<155 then return 0,100,math.min(math.abs(x),math.abs(z))<9 end
@@ -54,7 +71,9 @@ function A.sample(x,z)
  local pool=distance(x,z,254,209)-79
  local stream=x> -778 and x< -135 and math.abs(z-A.brook(x))-10 or math.huge
  local dx,dz,best=0,0,math.huge
- for _,v in W.lakes do
+ local column=nearby[math.floor(x/128)]
+ local lakes=column and column[math.floor(z/128)] or W.lakes
+ for _,v in lakes do
   local d=(x-v[1])^2+(z-v[2])^2
   if d<best then best=d;dx=math.abs(x)-math.abs(v[1]);dz=z-v[2] end
  end
