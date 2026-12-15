@@ -47,6 +47,14 @@ return function(ui,p,s)
   b,label=ui.button(p,a,.055+(i-1)*.302,.695,.286,.095,function() P:SetAttribute(a,not P:GetAttribute(a));update() end)
   update()
  end
- ui.text(p,"Controls     P / Y   Menu    •    T   Summon    •    B   Tame\nI   Journal    •    K   Powers    •    M   Map    •    J   Guide",.065,.81,.87,.145,16,t.dim)
+ local detail
+ local function refresh()
+  detail.Text=P:GetAttribute("FullWildlife") and "Creature detail   /   Always high" or "Creature detail   /   Auto distance"
+ end
+ local _,caption=ui.button(p,"Creature detail",.055,.807,.89,.085,function()
+  P:SetAttribute("FullWildlife",not P:GetAttribute("FullWildlife"));refresh()
+ end,true)
+ detail=caption;refresh()
+ ui.text(p,"Controls     P / Y   Menu    •    T   Summon    •    B   Tame\nI   Journal    •    K   Powers    •    M   Map    •    J   Guide",.065,.9,.87,.085,13,t.dim)
  return first
 end

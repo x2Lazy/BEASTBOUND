@@ -46,10 +46,14 @@ end
 function C.button(p,s,x,y,w,h,fn,primary)
  local b=C.box(p,x,y,w,h,primary and theme.gold or theme.surface,true)
  b.Name=s;b.AutoButtonColor=false
+ local glow=Instance.new("UIGradient",b)
+ glow.Color=ColorSequence.new(H("FFFFFF"),H(primary and "FFB88C" or "ADB2CC"));glow.Rotation=78
+ local border=Instance.new("UIStroke",b);border.Color=H(primary and "FFF4C0" or "7886A8");border.Transparency=primary and .19 or .62
+
  local l=C.text(b,s,.05,.12,.9,.76,21,primary and theme.ink or theme.paper)
  l.TextXAlignment=Enum.TextXAlignment.Center
- local ring=Instance.new("UIStroke",b);ring.Color=H(theme.paper);ring.Transparency=1
- local function focus(on) tween(ring,.12,{Transparency=on and 0 or 1,Thickness=on and 3 or 1}) end
+ local ring=border;ring.Color=H(primary and "FFF4C0" or "9DAACC")
+ local function focus(on) tween(ring,.12,{Transparency=on and 0 or .54,Thickness=on and 3 or 1}) end
  b.MouseEnter:Connect(function() focus(true) end)
  b.MouseLeave:Connect(function() focus(Nav.SelectedObject==b) end)
  b.SelectionGained:Connect(function() focus(true) end)
@@ -96,8 +100,11 @@ function C.mount(gui,remote)
   state.panel=nil
   if not name then return end
   root.BackgroundTransparency=name=="Home" and .24 or .12
+  require(script.Parent.Horizon)(root,name=="Home" and 0 or .44)
   local panel=C.box(root,0,0,1,1,theme.ink);panel.Name=name;panel.AnchorPoint=Vector2.one*.5
   Instance.new("UISizeConstraint",panel).MaxSize=Vector2.new(600,712)
+  local grad=Instance.new("UIGradient",panel);grad.Color=ColorSequence.new(H("FFFFFF"),H("797EA8"));grad.Rotation=68
+  local trim=Instance.new("UIStroke",panel);trim.Color=H(theme.gold);trim.Transparency=.5
   state.panel=panel;resize()
   local scale=Instance.new("UIScale",panel);scale.Scale=.96;tween(scale,.2,{Scale=1})
   local first=views[name](C,panel,state)
@@ -171,7 +178,10 @@ function C.mount(gui,remote)
   if not state.title then preview:Disconnect();return end
   if current~="Home" or not state.cam or not state.cam.Parent then return end
   if not P:GetAttribute("StillUI") then t+=dt end
-  state.cam.CFrame=CFrame.lookAt(Vector3.new(-6+math.sin(t*.35)*1.3,4.5,-9)*state.scale,Vector3.yAxis*2*state.scale)
+  for _,v in state.wings do
+   v.p.CFrame=v.pivot*CFrame.Angles(0,0,v.side*(.16+.5*math.sin(t*3.1)))*v.pivot:Inverse()*v.cf
+  end
+  state.cam.CFrame=CFrame.lookAt(Vector3.new(-8+math.sin(t*.35)*1.3,4.5,-13)*state.scale,Vector3.yAxis*2*state.scale)
  end)
 end
 return C

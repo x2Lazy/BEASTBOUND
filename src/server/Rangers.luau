@@ -3,6 +3,11 @@
 local Rangers={}
 local names={"Mira","Rowan","Kit","Sage","Lio","Bryn","Nia","Sol","Ash","Vale","Ivy","Orin","Pax","Tess","Fin"}
 local colors={"37B69D","CE663F","A080CE","629F49","49A6D9","7082DE","E4B451","8DC156","D44D65","EA8546","93C96D","7E93CF","CC9090","F9BF53","67D8C5"}
+local Atlas=require(game.ReplicatedStorage.BeastboundShared.Atlas)
+for _,name in {"Uma","Jory","Esme","Teo","Pia","Rin","Dara","Niko","Faye","Sora","Eli","Zia","Oren","Skye","Bea","Kai","Yara","Ren","Hugo","Mei","Arlo","Nyx","Wren","Luna"} do
+ table.insert(names,name)
+ table.insert(colors,colors[1+(#names*7)%15])
+end
 local hints={
  "Listen for three calls. Echo them in order with 1, 2 and 3.",
  "Try B near a level 1–3 beast with your partner dismissed.",
@@ -184,10 +189,12 @@ function Rangers.start(ctx)
    n.target and "Quiet now. I'm trying to earn this "..n.target.g.species.."'s trust." or "I'm scouting for a new partner. Need a field tip?",arg.action)
  end
  for i=1,#names do
-  local w=ctx.wild[68+i]
-  local pos=ctx.ground(w.home+Vector3.new(-4,0,1))
+  local route=i>15 and 8+math.floor((i-16)/2)
+  local lake=route and Atlas.routes[route]
+  local pos=lake and Vector3.new(lake.x+math.sign(lake.x)*12,0,lake.z+(i%2==0 and -13 or 13)) or ctx.ground(ctx.wild[68+i].home+Vector3.new(-4,0,1))
 
   local n=actor(ctx,i,pos)
+  n.lake=lake;n.routeId=route
   people[i]=n
   n.prompt.Triggered:Connect(function(p)
    local s,root=ctx.states[p],rootOf(p)
@@ -289,6 +296,30 @@ function Rangers.start(ctx)
   end
   if n.pet and now>n.freeAt and not n.practice then drop(n,now) end
   if guild.routine(n,dt,now) then return end
+  if n.lake then
+   local v=n.lake
+   local hour=game.Lighting.ClockTime
+   local rain=workspace:GetAttribute("Weather")=="Rain"
+   local cycle=math.floor(now/12+n.id*.38)%4
+   local dock=n.id%2==0
+   local rest=rain or hour<5 or hour>21
+   local offset=rest and 0 or ({12,45,80,24})[cycle+1]
+   local goal=rest and n.house or Vector3.new(v.x+math.sign(v.x)*offset,0,v.z+(dock and -1 or 1)*(cycle==2 and 5 or 14))
+   n.mood=rest and (rain and "Sheltering" or "Off duty") or cycle==2 and (dock and "Checking nets" or "Watching birds") or cycle==3 and "Trading stories" or "On the trail"
+   if now>(n.notice or 0) then
+    n.notice=now+2
+    for p in pairs(ctx.states) do
+     local root=rootOf(p)
+     if root and (n.position-root.Position).Magnitude<13 and now>(n.greets[p.UserId] or 0) then
+      n.greets[p.UserId]=now+38;say(n,dock and "Look for fins off the pier!" or "See the wings above "..v.short.."?",now)
+      n.wave=now+1.7;n.facing=root.Position
+     end
+    end
+   end
+   if now<(n.wave or 0) then n.mood="Waving";walk(n,n.position,dt,6,n.facing)
+   else walk(n,goal,dt,rain and 11 or 5) end
+   return
+  end
   if now>(n.notice or 0) then
    n.notice=now+1
    for p in pairs(ctx.states) do
@@ -350,6 +381,14 @@ function Rangers.start(ctx)
  function api.step(dt,now)
   guild.tick(now)
   for _,n in ipairs(people) do
+   if n.lake and not ctx.wild[130+(n.routeId-8)*10] then
+    local near=false
+    for p in pairs(ctx.states) do
+     local root=rootOf(p)
+     if root and (n.home-root.Position).Magnitude<410 then near=true;break end
+    end
+    if not near then continue end
+   end
    if n.offering and (n.offering~=n.target or n.chat>now or n.danger) then
     if n.offering.reserved==n then n.offering.reserved=nil end
     n.offering=nil

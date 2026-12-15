@@ -13,7 +13,7 @@ local function syncVisibility() screen.Enabled=not hud:GetAttribute("Welcome") e
 hud:GetAttributeChangedSignal("Welcome"):Connect(syncVisibility)
 syncVisibility()
 local V,U,D=Vector2.new,UDim2.fromScale,UDim2.fromOffset
-local ink,cream,gold,sea=Color3.fromHex("103440"),Color3.fromHex("FFF4DA"),Color3.fromHex("F4CD86"),Color3.fromHex("70E8BD")
+local ink,cream,gold,sea=Color3.fromHex("10172C"),Color3.fromHex("FFF4DA"),Color3.fromHex("F4CD86"),Color3.fromHex("70E8BD")
 local function box(parent,name,pos,size,color,kind)
  local f=Instance.new(kind or "Frame")
  f.Name=name;f.BackgroundColor3=color;f.BorderSizePixel=0;f.Position=pos;f.Size=size;f.Parent=parent
@@ -97,8 +97,11 @@ local function paint(host)
   ellipse(v.lakeX,v.z,304,304,"CDB47C")
   ellipse(v.lakeX,v.z,264,264,"2DA6AE")
   ellipse(v.lakeX,v.z,211,211,"12597C")
-  patch(v.x,v.z,12,600,"CFB579")
-  patch(v.x*.9,v.z,212,12,"CFB579")
+
+  patch(v.x+math.sign(v.x)*54,v.z,108,12,"CFB579")
+ end
+ for side,path in A.roads do
+  for i=1,491,10 do stroke(side*path[i],i*8-2008,side*path[i+10],i*8-1928,12,"CFB579") end
  end
  local rng=Random.new(411)
  for j=1,54 do
@@ -175,7 +178,7 @@ local markers={}
 local ways,relics={},{}
 local selected=1
 local waypoint
-local title=label(panel,"THE EXPANSE",U(.706,.075),U(.262,.05),gold,15)
+local title=label(panel,"THE WILDS",U(.706,.075),U(.262,.05),gold,15)
 local subtitle=label(panel,"",U(.65,.125),U(.33,.094),cream,26)
 local range=label(panel,"",U(.65,.228),U(.33,.045),sea,14)
 local hint=label(panel,"",U(.66,.275),U(.31,.049),cream,14)
@@ -326,11 +329,11 @@ map.Activated:Connect(function(io)
  mark((uv-V(.5,.5))*V(3200,4000))
  status.Text="Custom pin placed"
 end)
-action(panel,"Travel",U(.66,.64),U(.31,.09),Color3.fromHex("168575"),function()
+action(panel,"Travel",U(.66,.64),U(.31,.09),Color3.fromHex("505CB2"),function()
  if selected~=1 and not ways[tostring(selected)] then status.Text="Discover this waystone first";return end
  remote:FireServer("Travel",selected)
 end)
-action(panel,"Pin site",U(.66,.755),U(.145,.084),Color3.fromHex("215B65"),function()
+action(panel,"Pin site",U(.66,.755),U(.145,.084),Color3.fromHex("3C4772"),function()
  local v=A.camps[selected] or A.routes[selected];mark(V(v.x,v.z));status.Text=v.name.." pinned"
 end)
 action(panel,"Goal",U(.817,.755),U(.085,.084),Color3.fromHex("815537"),function()

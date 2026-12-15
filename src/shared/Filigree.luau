@@ -4,7 +4,7 @@ local H=Color3.fromHex
 local Tween=game:GetService("TweenService")
 function F.wash(o)
  local g=o:FindFirstChildOfClass("UIGradient") or Instance.new("UIGradient",o)
- g.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,H("FFFFFF")),ColorSequenceKeypoint.new(.47,H("F3FBFC")),ColorSequenceKeypoint.new(1,H("B2C8CF"))})
+ g.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,H("FFFFFF")),ColorSequenceKeypoint.new(.47,H("E4E9FC")),ColorSequenceKeypoint.new(1,H("929BC7"))})
  g.Rotation=92
  return g
 end
@@ -16,6 +16,10 @@ function F.line(parent,position,size,color,transparency,angle)
  return a
 end
 function F.trim(o,tint)
+ for _,side in {-.5,.5} do
+  local a=F.line(o,UDim2.new(.5+side*.69,0,0,2),UDim2.fromOffset(7,7),tint or H("FFD275"),.05,45)
+  a.ZIndex=o.ZIndex+1
+ end
  local col=tint or H("FFD275")
  local top=F.line(o,UDim2.new(.5,0,0,1),UDim2.new(.62,0,0,2),col,.12)
  local fade=Instance.new("UIGradient",top)
@@ -24,7 +28,7 @@ end
 function F.bevel(o,stroke)
  local grad=F.wash(o)
  local edge=Instance.new("UIGradient",stroke)
- edge.Rotation=90;edge.Color=ColorSequence.new(H("FFFBD7"),H("70BFD0"))
+ edge.Rotation=90;edge.Color=ColorSequence.new(H("FFFBD7"),H("9489CA"))
  if not o:IsA("TextButton") then return end
  o.AutoButtonColor=false
  local function sheen(isOver,down)

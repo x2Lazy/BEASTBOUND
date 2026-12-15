@@ -24,3 +24,12 @@ The server gameplay draft is independent of the terrain. The audio draft uses th
 ## Phase 8 · The Expanse
 
 [Feature and validation notes](expanse.md) cover the fivefold terrain footprint, 120 additional species, 12 lake waystones, proximity loading, field guide, atlas, new research milestones and remaining gates. The original milestone inventory above describes the prior build.
+
+## Phase 9 · Wildways preview
+
+- The Blender terrain generator places twelve lakes with a fixed seed and bakes winding paths into Watershed. The older straight trail instructions in expanse.md are superseded. Use J and select a habitat name to locate its waystone in M. Existing discovery IDs remain stable.
+- The wildlife generator now varies crest shapes, markings, tail lengths and wing profiles across 180 species. Models retain shared anatomical families. In flight, birds, insects and dragons use distinct wing rhythms, bank, glide and tuck their feet. Regenerate both the frontier and original libraries when changing the generator.
+- The 24 new lake residents work in pairs and react to weather and danger. They share the conversation system with the 15 original rangers. The original rangers still handle adoption and dueling.
+- Settings → Creature detail changes between Auto distance and Always high. This client preference lasts for the session. Always high keeps detailed models inside the current visibility range and may cost frame time. Light FX still limits visibility distance.
+- Studio tests covered 180 preview assemblies, all 12 lake populations, 39 NPCs, 907 ground samples, wet lake centers and dry waystones. At Starfall a fixed camera showed 3 high detail models in Auto and 10 in Always high. Zenith's wing angle changed by 53 degrees relative to the body. The loading art, controls and field view were inspected on desktop. Physical mobile, multiplayer and independent art review are pending.
+- Local vault references included Terrain Deep Dive - Materials Water and Performance, Pathfinding, and Enemy and NPC Animation.

@@ -13,6 +13,21 @@ assert len(centers)==14
 def fade(x):
  t=min(1,max(0,x))
  return t*t*(3-2*t)
+# Stable IDs, with a seeded offset inside each drainage area.
+import random
+rng=random.Random(4197)
+basins=[(x+rng.randrange(-42,43),z+rng.randrange(-55,56)) for x,z in [
+ (-510,-1640),(-1230,-1210),(-1020,-588),(-1310,175),(-1040,890),(-580,1510),
+ (860,-1650),(1300,-1070),(1040,-228),(1280,550),(710,1060),(1140,1590)]]
+def trails(side,z):
+ pts=[(-1960,720)]+[(b,abs(a)-230) for a,b in basins if a*side>0]+[(1960,690)]
+ for (a,x),(b,y) in zip(pts,pts[1:]):
+  if z<=b:
+   t=min(1,max(0,(z-a)/(b-a)))
+   return round(x+(y-x)*fade(t)+sin(pi*t)**2*(52*sin(z/91)+27*sin(z/47+side)))
+ return 690
+roads={s:[trails(s,z) for z in range(-2000,2001,8)] for s in [-1,1]}
+(src/'Watershed.luau').write_text('return {lakes={'+','.join('{%d,%d}'%v for v in basins)+'},roads={'+','.join('[%d]={'%s+','.join(map(str,roads[s]))+'}' for s in roads)+'}}\n')
 def height(x,z):
  d=lambda a,b:hypot(x-a,z-b)
  # Folded north escarpment, southern caldera and a sunken forest between shelves.
@@ -21,11 +36,11 @@ def height(x,z):
   h+=amplitude*exp(-((x-a)/rx)**2-((z-b)/rz)**2)
  h+=51*exp(-((d(400,400)-184)/52)**2)+24*fade((hypot(x,z)-640)/270)
  # Terraced shelves wrap the outer lakes. Flat radial approaches connect both banks.
- dx=abs(x)-1080
- dz=z-(min(5,max(0,int((z+1800)//600)))*600-1500)
- # Keep the inner swimming shelf and taper outward into asymmetric coves.
+ side=1 if x>0 else -1
+ ax,az=min(basins,key=lambda v:(x-v[0])**2+(z-v[1])**2)
+ dx,dz=abs(x)-abs(ax),z-az
  lobe=fade((dx+96)/180)
- lake=hypot(dx,dz)-lobe*(42+29*sin(z/65+x/94)+25*cos(x/58-z/41)+11*sin(x/19+z/31))
+ lake=hypot(dx,dz)-lobe*(38+29*sin(z/65+x/94)+25*cos(x/58-z/41)+11*sin(x/19+z/31))
  fall=fade((max(abs(x),abs(z))-620)/210)
  h+=fall*(62*exp(-((lake-343)/102)**2)+16*sin(x/101+z/62)+23*cos(z/138))
  h=max(2,h)
@@ -33,13 +48,15 @@ def height(x,z):
   h+=min(1,h/42)*(9*sin(x/23+cos(z/28))+5*cos(z/15+x/27)+3*sin(x/9+z/11))
   if z>210 and x<50:h=.72*h+.28*round(h/9)*9
   if x>260 and z< -135:h+=h*.16*abs(sin(x/34+z/42))
- route=min(abs(x),abs(z),abs(x+600) if z<0 else 999,abs(z+300) if 0<x<550 else 999,abs(z-400) if 0<x<550 else 999)
- route=min(route,abs(abs(x)-850),abs(abs(z)%600-300) if 680<abs(x)<945 else 999)
+ route=min(abs(x) if abs(z)<840 else 999,abs(z) if abs(x)<1090 else 999,abs(x+600) if -840<z<0 else 999,abs(z+300) if 0<x<550 else 999,abs(z-400) if 0<x<550 else 999)
+ route=min(route,abs(abs(x)-roads[side][(z+2000)//8]),abs(dz) if -250<dx<-120 else 999)
+ if -272<dx<-135:route=min(route,max(0,abs(dz)-32))
+ h+=fall*max(0,cos(x/80+sin(z/110))*sin(z/67+x/129))**3*87
  h*=fade((route-12)/86)*fade((d(0,0)-155)/94)
  for i,(a,b) in enumerate(centers):h*=fade((d(a,b)-(84 if i==6 else 45))/65)
  for a,b in [(-494,-202),(532,-440),(-433,438)]:
   h=h*fade((d(a,b)-48)/64)+40*(1-fade((d(a,b)-19)/30))
- water=min(abs(x-226-38*sin(z*.011)-18*sin(z*.023))-17,d(-137,-375)-89,d(254,209)-79,abs(z+365-40*sin((x+137)*.013)-18*sin((x+137)*.025))-10 if x< -135 else 999)
+ water=min(abs(x-226-38*sin(z*.011)-18*sin(z*.023))-17,d(-137,-375)-89,d(254,209)-79,abs(z+365-40*sin((x+137)*.013)-18*sin((x+137)*.025))-10 if -778<x< -135 else 999)
  water=min(water,lake-132)
  edge=max(abs(x)-1460,abs(z)-1860)
  return min(215,round(max(0,h)*fade(water/42)-14*fade((7-water)/17)+88*fade(edge/116)))

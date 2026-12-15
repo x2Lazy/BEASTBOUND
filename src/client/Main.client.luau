@@ -8,18 +8,18 @@ local Sky=require(script.Parent.Skytrail)
 Sky.start(gui,remote)
 local state,bond,selected,chosen,slot=nil,nil,nil,nil,1
 local function send(a,b) remote:FireServer(a,b) end
-local function style(o,color) o.BackgroundColor3=color or Color3.fromHex("18444E");local c=Instance.new('UICorner');c.CornerRadius=UDim.new(0,13);c.Parent=o;local st=Instance.new('UIStroke');st.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;st.Color=Color3.fromRGB(12,18,29);st.Thickness=1;st.Color=Color3.fromRGB(73,99,120);st.Parent=o
+local function style(o,color) o.BackgroundColor3=color or Color3.fromHex("283454");local c=Instance.new('UICorner');c.CornerRadius=UDim.new(0,8);c.Parent=o;local st=Instance.new('UIStroke');st.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;st.Color=Color3.fromRGB(12,18,29);st.Thickness=1;st.Color=Color3.fromRGB(73,99,120);st.Parent=o
  F.bevel(o,st)
 end
 local function frame(parent,size,pos,color) local f=Instance.new('Frame');f.Size=size;f.Position=pos;style(f,color);f.Parent=parent;return f end
 local function label(parent,t,size,pos) local l=Instance.new('TextLabel');l.Size=size;l.Position=pos;l.BackgroundTransparency=1;l.Text=t;l.TextColor3=Color3.new(1,1,1);l.Font=Enum.Font.GothamBold;l.TextScaled=true;l.TextWrapped=true;l.Parent=parent;return l end
-local function button(parent,t,size,pos,fn,color) local b=Instance.new('TextButton');b.Size=size;b.Position=pos;b.Text=t;b.TextColor3=Color3.new(1,1,1);b.Font=Enum.Font.GothamBlack;b.TextStrokeColor3=Color3.fromHex('08262E');b.TextStrokeTransparency=.87;b.TextScaled=true;b.TextWrapped=true;Instance.new('UITextSizeConstraint',b).MaxTextSize=15;style(b,color or Color3.fromHex("1E6167"));b.Parent=parent;b.Activated:Connect(fn);return b end
+local function button(parent,t,size,pos,fn,color) local b=Instance.new('TextButton');b.Size=size;b.Position=pos;b.Text=t;b.TextColor3=Color3.new(1,1,1);b.Font=Enum.Font.GothamBlack;b.TextStrokeColor3=Color3.fromHex('08262E');b.TextStrokeTransparency=.87;b.TextScaled=true;b.TextWrapped=true;Instance.new('UITextSizeConstraint',b).MaxTextSize=15;style(b,color or Color3.fromHex("354A7A"));b.Parent=parent;b.Activated:Connect(fn);return b end
 local function active() return state and state.creatures[state.active] end
 local function slots() local g=active();return g and (g.slots or {'Bolt','Burst','Mend','Rush'}) or {} end
 -- Companion HUD. Keep every displayed stat tied to the latest server snapshot.
-local ink=Color3.fromHex("0D2932")
+local ink=Color3.fromHex("10172C")
 local gold=Color3.fromHex("FFD275")
-local frost=Color3.fromHex("B3D7D6")
+local frost=Color3.fromHex("CCD8ED")
 local hud=frame(gui,UDim2.fromOffset(316,174),UDim2.fromOffset(14,12),ink)
 F.trim(hud)
 hud.Name='Companion'
@@ -28,9 +28,9 @@ local function edge(o,color)
  stroke.Thickness=1
  stroke.Color=color
 end
-local card=Color3.fromHex("18444E")
+local card=Color3.fromHex("283454")
 local sea=Color3.fromHex("67EAC3")
-local rim=Color3.fromHex("46828A")
+local rim=Color3.fromHex("777FB5")
 hud.BackgroundColor3=card
 edge(hud,rim)
 local function caption(parent,t,x,y,w,h,size,color)
@@ -274,7 +274,7 @@ panel.Position=UDim2.fromScale(.5,.5)
 panel.Size=UDim2.fromScale(.93,.88)
 Instance.new('UISizeConstraint',panel).MaxSize=Vector2.new(1030,665)
 edge(panel,gold)
-F.trim(panel);F.trim(bar,sea);F.trim(reactions,sea)
+panel.BackgroundColor3=ink;F.trim(panel);F.trim(bar,sea);F.trim(reactions,sea)
 local panelScale=Instance.new('UIScale',panel)
 local content=Instance.new('Frame');content.BackgroundTransparency=1;content.Size=UDim2.new(1,-20,1,-60);content.Position=UDim2.fromOffset(10,50);content.Parent=panel
 local mode='Inventory';local rebuild
@@ -601,7 +601,7 @@ local function guide()
   local id=(region-2)*10+i
   local def=B.list[id]
   local x,y=.01+(i-1)%2*.267,.15+math.floor((i-1)/2)*.121
-  local tile=button(content,'',UDim2.fromScale(.253,.104),UDim2.fromScale(x,y),function() index=id;rebuild() end,index==id and Color3.fromHex("167C77") or card:Lerp(def.coat,.22))
+  local tile=button(content,'',UDim2.fromScale(.253,.104),UDim2.fromScale(x,y),function() index=id;rebuild() end,index==id and Color3.fromHex("4259A6") or card:Lerp(def.coat,.22))
   local mark=owned[def.name] and "Crown" or ({"Leaf","Rush","Ice","Bolt"})[def.temper+1]
   if not Art.add(tile,mark,UDim2.fromScale(.027,.14),UDim2.fromScale(.18,.72)) then
    F.line(tile,UDim2.fromScale(.1,.5),UDim2.fromOffset(8,8),owned[def.name] and gold or def.coat,0,45)
@@ -628,6 +628,7 @@ local function guide()
   Instance.new("UICorner",halo).CornerRadius=UDim.new(1,0)
   local haloStroke=Instance.new("UIStroke",halo);haloStroke.Color=gold;haloStroke.Transparency=.75
  end
+ require(script.Parent.Horizon)(stand,.34)
  local vp=Instance.new('ViewportFrame',content)
  vp.Size=UDim2.fromScale(.43,.435);vp.Position=UDim2.fromScale(.56,.11)
  vp.BackgroundTransparency=1;vp.Ambient=frost;vp.LightColor=Color3.new(1,1,1)
@@ -652,9 +653,9 @@ local function guide()
  end
 end
 rebuild=function()
- guideTab.BackgroundColor3=mode=='Guide' and Color3.fromRGB(22,131,120) or ink
- journalTab.BackgroundColor3=mode=='Inventory' and Color3.fromRGB(22,131,120) or ink
- treeTab.BackgroundColor3=mode=='Tree' and Color3.fromRGB(22,131,120) or ink
+ guideTab.BackgroundColor3=mode=='Guide' and Color3.fromRGB(71,87,160) or ink
+ journalTab.BackgroundColor3=mode=='Inventory' and Color3.fromRGB(71,87,160) or ink
+ treeTab.BackgroundColor3=mode=='Tree' and Color3.fromRGB(71,87,160) or ink
  preview=nil
  if roster then rosterY=roster.CanvasPosition.Y;roster=nil end
 

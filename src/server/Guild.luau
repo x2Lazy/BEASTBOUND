@@ -42,16 +42,19 @@ function Guild.start(ctx,people,say,walk)
  local rng=Random.new()
  for _,n in ipairs(people) do
   local i=n.id
+  if n.lake then profiles[i]={i%2==0 and "Net keeper" or "Bird watcher",i%2==0 and "The pier is the best place to spot swimmers here." or "I follow the shadows to find the biggest wings.",5} end
   n.kind=profiles[i][1];n.paceBase=profiles[i][3]
-  n.region=ctx.campIds[i];n.site=ctx.camps[n.region]
+  n.region=n.lake and ctx.config.Bestiary.list[(n.routeId-2)*10+1].zone or ctx.campIds[i];n.site=ctx.camps[n.region]
   n.house=V(n.site.x-21+(i%3-1)*3,0,n.site.z+11)
+  if n.lake then n.house=n.home+V(0,0,n.id%2==0 and -10 or 10) end
   n.model:SetAttribute("Residence",n.house)
   n.model:SetAttribute("Occupation",n.kind)
   n.base=V(n.site.x,0,n.site.z-15)
+  if n.lake then n.base=n.home end
   n.stock=(i<=7 or i==9 or i==10) and {6,1} or {1,6}
   n.friends={};n.training=0;n.exchange=0;n.expedition=0
   n.model:SetAttribute("Personality",n.kind)
-  n.model:SetAttribute("Camp",n.region)
+  n.model:SetAttribute("Camp",n.routeId or n.region)
  end
  for i,camp in ipairs(ctx.camps) do
   local sign=ctx.scenery["Survey_"..i]
@@ -221,6 +224,7 @@ function Guild.start(ctx,people,say,walk)
   end
  end
  function api.routine(n,dt,now)
+  if n.lake then return false end
   if n.practice and spar(n,dt,now) then return true end
   if now<(n.tradeUntil or 0) then n.mood="Trading";walk(n,n.position,dt,5,n.friend.position);return true end
   if n.pet and now>=(n.trainAt or 0) then
