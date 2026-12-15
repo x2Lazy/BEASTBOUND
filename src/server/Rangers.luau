@@ -180,7 +180,7 @@ function Rangers.start(ctx)
     or (r.position-n.position).Magnitude>21 or (n.pet.position-n.position).Magnitude>15 then
     talk(n,p,"Summon with T and bring your partner close once combat ends.") return
    end
-   for _,w in pairs(ctx.wild) do if w.enemy==r then talk(n,p,"Lose that wild beast first!") return end end
+   for _,w in pairs(ctx.wild) do if w.enemy and w.enemy.owner==p then talk(n,p,"Lose that wild beast first!") return end end
    local d={n=n,s=s,p=p,hp=100,rival=100,move=moves[rng:NextInteger(1,3)],round=1,next=now,timeout=now+35}
    n.duel=d;s.duel=d;n.prompt.Enabled=false
    show(d,"Practice only. No injuries or lost energy.") return

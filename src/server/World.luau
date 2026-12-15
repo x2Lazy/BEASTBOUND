@@ -5,6 +5,9 @@ function W.build(origin,parent)
  origin+=Vector3.new(0,.65,0)
  local rng=Random.new(9123)
  local function p(name,size,pos,color,material,shape) local a=Instance.new(shape or "Part");a.Name=name;a.Size=size;a.Position=origin+pos;a.Anchored=true;a.Color=color;a.Material=material or Enum.Material.Grass;a.Parent=parent;return a end
+ -- The flat plaza keeps a continuous grass foundation while terrain streams.
+ local bed=p("Oakheart meadow",Vector3.new(204,2,204),Vector3.new(0,-origin.Y-1.08,0),Color3.fromRGB(86,153,58),Enum.Material.Grass)
+ bed.CanQuery=false;bed.CanTouch=false
  local grass=Color3.fromRGB(91,145,65);local stone=Color3.fromRGB(113,122,125);local wood=Color3.fromRGB(91,64,43)
  for _,z in ipairs({-1990,1990}) do p("Border ridge",Vector3.new(3200,150,20),Vector3.new(0,125,z),stone,Enum.Material.Slate) end
  for _,x in ipairs({-1590,1590}) do p("Border ridge",Vector3.new(20,150,4000),Vector3.new(x,125,0),stone,Enum.Material.Slate) end
@@ -128,7 +131,7 @@ function W.build(origin,parent)
   end
  end
  local function tree(x,z,h,autumn)
-  p("Oak",V(2,h,2),V(x,h/2-1,z),bark,M.Wood)
+  p("Oak",V(2,h,2),V(x,h/2-1.25,z),bark,M.Wood)
   for j=1,4 do
    local a=j*2.1
    local pos=V(x+math.cos(a)*3,h+j*1.45-3,z+math.sin(a)*3)
@@ -230,10 +233,10 @@ function W.build(origin,parent)
    detail("Market canopy",V(6.2,.22,1.03),pos+V(0,6,j),tint,M.Fabric).CFrame*=CFrame.Angles(0,0,x*.18)
    detail("Valance",V(.18,.88,1.03),pos+V(-3*x,5.08,j),tint,M.Fabric)
   end
-  p("Produce stall",V(2.6,3.2,8),pos+V(0,.6,0),wood,M.WoodPlanks)
+  p("Produce stall",V(2.6,3.2,8),pos+V(0,.44,0),wood,M.WoodPlanks)
   for j=-1,1 do
    for k=1,6 do
-    local fruit=detail("Harvest",V(.64,.64,.64),pos+V(k%2-.5,2.48,j*2.5+math.floor((k-1)/2)*.68-.68),({C(238,162,41),C(158,192,69),C(193,55,52)})[j+2],M.SmoothPlastic)
+    local fruit=detail("Harvest",V(.64,.64,.64),pos+V(k%2-.5,2.32,j*2.5+math.floor((k-1)/2)*.68-.68),({C(238,162,41),C(158,192,69),C(193,55,52)})[j+2],M.SmoothPlastic)
     fruit.Shape=Enum.PartType.Ball
    end
   end

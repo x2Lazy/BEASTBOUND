@@ -92,7 +92,9 @@ portrait.Size=UDim2.fromOffset(58,58);portrait.Position=UDim2.fromOffset(252,12)
 portrait.BackgroundTransparency=1;portrait.Ambient=frost;portrait.LightColor=Color3.new(1,1,1)
 portrait.LightDirection=Vector3.new(-1,-1,1)
 local lastPortrait
+local drawSquad,cycleOrder=require(script.Parent.Squad)(hud,send)
 local function updateHud(s,g)
+ drawSquad(s)
  local token=g and (g.species..tostring(g.seed)..tostring(g.stage)..tostring(g.charm))
  if lastPortrait~=token then
   lastPortrait=token;portrait:ClearAllChildren()
@@ -738,6 +740,9 @@ local function layout()
  local size=gui.AbsoluteSize
  scale.Scale=math.clamp(math.min((size.X-24)/316,size.Y/420),.65,1)
  local narrow=size.X<565
+ hud.Formation.Position=UDim2.fromOffset(0,size.X<705 and 181+54/scale.Scale or 181)
+ local mini=hud.Formation:FindFirstChildOfClass("UIScale") or Instance.new("UIScale",hud.Formation)
+ mini.Scale=math.clamp((size.Y-174*scale.Scale-135-(size.X<705 and 54 or 0))/(154*scale.Scale),.56,1)
  for _,obj in gui:GetChildren() do
   if obj:IsA('TextButton') and obj.Name~='Trail' then
    local slot=obj==journalButton and 3 or obj==powersButton and 2 or 1
@@ -888,7 +893,7 @@ local function trail(now)
   else finder.Text='Search the outskirts of Oakheart' end
  elseif not panel.Visible and not bond then bar.Visible=true end
 end
-local warning=frame(gui,UDim2.new(.58,0,0,48),UDim2.fromScale(.5,.035),Color3.fromRGB(68,26,34))
+local warning=frame(gui,UDim2.new(.58,0,0,48),UDim2.new(.5,0,0,64),Color3.fromRGB(68,26,34))
 warning.AnchorPoint=Vector2.new(.5,0)
 Instance.new('UISizeConstraint',warning).MaxSize=Vector2.new(360,48)
 edge(warning,Color3.fromRGB(255,123,87))
@@ -903,7 +908,9 @@ local function warnPlayer(data)
  threat=data
  data.start=workspace:GetServerTimeNow()
  warning.Visible=true
- warnText.Text=string.upper(data.name)..'   /   Z  DODGE    C  GUARD    V  COUNTER'
+ warning.Position=gui.AbsoluteSize.X<705 and UDim2.new(.5,0,.62,-24) or UDim2.new(.5,0,0,64)
+ local advice=data.targetKind=="Player" and "MOVE OUT OF THE CIRCLE" or data.targetKind=="Ally" and "X   RETREAT" or "Z  DODGE    C  GUARD    V  COUNTER"
+ warnText.Text=string.upper(data.name)..'\n'..advice
  local disc=Instance.new('Part')
  disc.Name='DangerZone'
  disc.Shape=Enum.PartType.Cylinder
@@ -1013,7 +1020,7 @@ Input.InputBegan:Connect(function(i,processed) if processed or gui:GetAttribute(
   local i=({One=1,Two=2,Three=3})[k]
   if i then answer(i) end
   return
- end;if reactionKeys[k] and not panel.Visible then send('React',reactionKeys[k]);return end;if k=='J' then toggle('Guide');return elseif k=='I' then toggle('Inventory');return elseif k=='K' then toggle('Tree');return end;local map={T=1,E=2,F=3,G=4,X=5,B=6};if map[k] then local a=commands[map[k]];send(a[2],a[2]=='Attack' and selected or nil) end;local index=({One=1,Two=2,Three=3,Four=4})[k];if index and slots()[index] then send('Power',slots()[index]) end end)
+ end;if k=="Y" and not panel.Visible then cycleOrder();return end;if reactionKeys[k] and not panel.Visible then send('React',reactionKeys[k]);return end;if k=='J' then toggle('Guide');return elseif k=='I' then toggle('Inventory');return elseif k=='K' then toggle('Tree');return end;local map={T=1,E=2,F=3,G=4,X=5,B=6};if map[k] then local a=commands[map[k]];send(a[2],a[2]=='Attack' and selected or nil) end;local index=({One=1,Two=2,Three=3,Four=4})[k];if index and slots()[index] then send('Power',slots()[index]) end end)
 local refreshAt=0
 Run.RenderStepped:Connect(function(dt)
  tracking.Visible=gui.AbsoluteSize.Y>520 and taskActive and not panel.Visible and not conversation.Visible and not bond and not threat

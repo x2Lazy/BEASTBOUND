@@ -48,6 +48,20 @@ local function play(name,volume,pitch)
  clip.TimePosition=0
  clip:Play()
 end
+task.spawn(function()
+ local cue=script.Parent:WaitForChild("Resonance"):WaitForChild("Accent",30)
+ if not cue then return end
+ cue.Event:Connect(function(element,kind,id,pos)
+  local cam=workspace.CurrentCamera
+  if not cam then return end
+  local gain=.22*math.clamp(1-(cam.CFrame.Position-pos).Magnitude/64,0,1)
+  if gain<=0 then return end
+  play(element,gain,.78+.055*(id%8))
+  if kind=="Halo" or kind=="Quake" or kind=="Breath" then
+   task.delay(.13,function() play("Hit",gain*.8,kind=="Breath" and 1.14 or .64) end)
+  end
+ end)
+end)
 local atlas=require(RS.BeastboundShared.Atlas)
 local function layer(name)
  local a=Instance.new("AudioPlayer",script)

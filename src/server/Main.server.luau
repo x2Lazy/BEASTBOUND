@@ -34,13 +34,18 @@ local function gene(species)
 end
 local function stat(g,branch) local n=0;for i=1,10 do if g.nodes[branch..i] then n+=1 end end;return n end
 local function maxhp(g) return C.Species[g.species].hp+(g.level-1)*12+stat(g,"Defense")*8+(g.trait=="Guardian" and 15 or 0)+stat(g,"Evolution")*5+(g.path=="Dawn" and g.stage*25 or 0) end
+local Tactics=require(script.Parent.Tactics)
+local Moves=require(RS.BeastboundShared.Signatures)
 local Party=require(script.Parent.Covenant)
 local function make(g,pos,at,yaw)
  B.prepare(g)
+ -- A serpent's long rear coils should extend away from the summoner.
+ if at and C.Species[g.species].form=="serpent" then yaw=(yaw or 0)+math.pi end
  local r=Rig.new(g.species,C.Colors[g.element],g.seed,g);r.hp=maxhp(g);r.g=g;r.hit=0;r.energy=100;r.cd={};r.model:SetAttribute("Element",g.element);Rig.pose(r,ground(pos),yaw or 0,false,false,0)
  if at then
   r.model:SetAttribute("RiseAt",at)
-  r.readyAt=at+1.32
+  r.model:SetAttribute("Exalted",g.genes.rank>=5 or g.stage>=2)
+  r.readyAt=at+1.65
  end
  r.model.Parent=world
  return r
@@ -57,6 +62,11 @@ local function sync(p,s,msg,periodic)
  if not periodic or not s.sent then
   state.creatures=s.data.creatures;state.research=Research.status(s.data);s.sent=true
  end
+ state.order=s.order
+ state.squad={}
+ for i,ally in ipairs(s.allies) do
+  state.squad[i]={hp=math.ceil(ally.hp),max=maxhp(ally.g),role=Moves[ally.g.species].role}
+ end
  remote:FireClient(p,"State",state)
 end
 local Kingdom=require(script.Parent.KingdomLife)
@@ -65,7 +75,7 @@ local Market=require(script.Parent.Market)
 Market.mount(scenery,states,remote,sync)
 local function clear(s)
  for _,ally in ipairs(s.allies) do ally.model:Destroy() end
- table.clear(s.allies)
+ table.clear(s.allies);s.link=nil;s.anchor=nil
  if s.duel then life.finish(s.duel,"Practice ended") end;if s.r then local r=s.r;s.runtime=s.runtime or {};s.runtime[r.g.seed]={hp=r.hp,energy=r.energy,cd=r.cd};s.lockUntil=workspace:GetServerTimeNow()+(r.hp<=0 and 30 or 10);r.model:Destroy();s.r=nil end;s.target=nil;s.mode="Follow" end
 local session=game:GetService("HttpService"):GenerateGUID(false)
 local function save(p,s,release)
@@ -91,6 +101,7 @@ local function setup(p)
  if not ok and not Run:IsStudio() then p:Kick("Saving unavailable. Please try again.");return end
  s.loaded=ok;if ok then s.data=data.payload end
  s.party=Party.restore(s.data)
+ s.order=table.find(Tactics.orders,s.data.order) and s.data.order or "Wedge"
  Research.refresh(s.data)
  for _,g in ipairs(s.data.creatures) do B.prepare(g) end
  s.ready=true
@@ -204,12 +215,24 @@ local function receiveHit(e,damage,now)
  feedback(e.owner,e,(e.shieldUntil or 0)>now and "Guard" or "Taken",before-e.hp)
 end
 local function hurt(p,s,t,amount,assist)
- if not t or t.hp<=0 or t.bondOwner or t.trainer or s.duel then return end
+ if not t or t.hp<=0 or t.bondOwner or t.trainer or s.duel or not s.r or s.r.hp<=0 or assist and not t.boss and t.hp<=t.max*.26 then return end
  local now=workspace:GetServerTimeNow()
  s.r.combatUntil=now+12
  t.bondExpiry=0
  local before=t.hp
  local element=(assist or s.r).g.element
+ local actor=assist or s.r
+ local combo,partner=Tactics.link(s,t,actor,now)
+ if combo then
+  amount*=1.5
+  s.r.charge=math.min(100,(s.r.charge or 0)+12)
+  remote:FireClient(p,"Tactic",combo.."   /   +12 resonance")
+  remote:FireAllClients("Link",{a=partner.position,b=actor.position,at=t.position,
+   left=C.Colors[partner.g.element],right=C.Colors[element]})
+  if combo=="Steam burst" or combo=="Thunder frost" then t.slowUntil=now+2
+  elseif combo=="Winter bloom" then heal(p,s.r,12)
+  else t.exposeUntil=now+2 end
+ end
  amount*=C.matchup(element,t.g.element)
  if assist and not t.boss then amount=math.min(amount,math.max(0,t.hp-math.ceil(t.max*.26))/1.25) end
  if amount<=0 then return end
@@ -224,7 +247,7 @@ local function hurt(p,s,t,amount,assist)
    fx(t.position+Vector3.yAxis,C.Colors[t.g.element],11)
   end
  end
- t.enemy=s.r
+ if not t.enemy or not t.intent and (t.retarget or 0)<now then t.enemy=actor;t.retarget=now+2.5 end
  t.model:SetAttribute("HitAt",now)
  refreshPlate(t)
  feedback(p,t,t.hp<=0 and "Finish" or "Hit",before-t.hp)
@@ -377,10 +400,8 @@ end
 local function travel(p,s,id,now)
  if type(id)~="number" or id%1~=0 or not Atlas.routes[id] or not unlocked(s,id) then return end
  local engaged=false
- if s.r then
-  for _,w in pairs(wild) do if w.enemy==s.r then engaged=true;break end end
- end
- if s.bond or engaged or s.target or (s.r and now<(s.r.combatUntil or 0)) or now<(s.lockUntil or 0) or now<(s.trip or 0) then
+ for _,w in pairs(wild) do if w.enemy and w.enemy.owner==p then engaged=true;break end end
+ if (s.danger or 0)>now or s.bond or engaged or s.target or (s.r and now<(s.r.combatUntil or 0)) or now<(s.lockUntil or 0) or now<(s.trip or 0) then
   remote:FireClient(p,"Trip","Travel unavailable during combat or recovery")
   return
  end
@@ -487,6 +508,14 @@ remote.OnServerEvent:Connect(function(p,cmd,arg)
  if r and now<(r.readyAt or 0) and cmd~="Sync" then return end
  if cmd=="Ranger" then life.command(p,s,root,arg,now);return end
  if s.duel then return end
+ if cmd=="Formation" then
+  if type(arg)=="string" and table.find(Tactics.orders,arg) then
+   s.order=arg;s.data.order=arg;s.anchor=nil
+   if r then r.followGoal=nil end
+   sync(p,s,arg.." formation",true)
+  end
+  return
+ end
  if cmd=="React" then react(p,s,r,arg,now);return end
  if cmd=="Evolve" and g and not r and g.level>=15 and not g.path and (arg=="Dawn" or arg=="Dusk") then
   g.path=arg;B.prepare(g);sync(p,s,"Evolved into "..B.title(g));return
@@ -504,7 +533,7 @@ remote.OnServerEvent:Connect(function(p,cmd,arg)
    local yaw=math.atan2(-root.CFrame.LookVector.X,-root.CFrame.LookVector.Z)
    -- Only accept a horizontal heading. The server picks all spawn positions.
    if type(arg)=="number" and math.abs(arg)<=math.pi then yaw=arg end
-   local start=now+.16
+   local start=now+.24
    -- Fan out in the player's view. Never project through a solid wall.
    local reserved={}
    local function entry(slot)
@@ -514,7 +543,7 @@ remote.OnServerEvent:Connect(function(p,cmd,arg)
     -- Try the front arc first, then its flanks. Keep a fallback for tight rooms.
     for _,turn in {0,1,-1,2,-2,3,-3,4,-4,5,-5,6} do
      local angle=yaw+side*(row*.49+turn*math.pi/6)
-     local delta=Vector3.new(-math.sin(angle),0,-math.cos(angle))*14
+     local delta=Vector3.new(-math.sin(angle),0,-math.cos(angle))*15
      local hit=workspace:Raycast(root.Position,delta,ignoreWall)
      if hit then delta=delta.Unit*math.max(0,hit.Distance-2.5) end
      local candidate=root.Position+delta
@@ -529,7 +558,8 @@ remote.OnServerEvent:Connect(function(p,cmd,arg)
     return best
    end
    s.r=make(g,entry(0),start,yaw)
-   s.r.owner=p
+   s.r.owner=p;s.gap=math.clamp(s.r.scale*3.6,6,9)
+   s.anchor=nil
    local old=s.runtime and s.runtime[g.seed]
    if old then
     s.r.hp=old.hp>0 and math.min(old.hp,maxhp(g)) or maxhp(g)*.35
@@ -537,6 +567,7 @@ remote.OnServerEvent:Connect(function(p,cmd,arg)
    end
    for i,index in ipairs(s.party) do
     local ally=make(s.data.creatures[index],entry(i),start+i*.17,yaw)
+    s.gap=math.max(s.gap,math.min(9,ally.scale*3.6))
     ally.owner=p;ally.nextAssist=ally.readyAt+.48*i
     s.allies[i]=ally
    end
@@ -609,30 +640,30 @@ local function stalk(r,target,dt,margin)
 end
 local function companion(p,s,r,t,dt,now)
  local species=C.Species[r.g.species].style
- local profile=profiles[species]
  local distance=(t.position-r.position).Magnitude
  if now<(r.busyUntil or 0) then stalk(r,t,dt,100) return end
  local special=now>=(r.nextSkill or 0) and r.energy>=12
- local reach=special and profile.range or 4.3
+ local moveDef=Moves[r.g.species]
+ local reach=special and moveDef.range or 4.3
  if distance>reach or blocked(r,flat(t.position-r.position)) then
   move(r,route(r,t.position),dt,false) return
  end
  stalk(r,t,dt,100)
  if now-r.hit<1.15 then return end
  r.hit=now
- local wind=special and .5 or .31
+ local wind=special and moveDef.wind or .31
  if special then
   r.model:SetAttribute("Aim",t.position)
-  r.nextSkill=now+profile.rest
+  r.nextSkill=now+moveDef.rest
   r.energy-=12
-  remote:FireClient(p,"SkillCue",{text=profile.name,species=species})
+  remote:FireClient(p,"SkillCue",{text=moveDef.name,species=species})
  end
  animate(r,now,wind,special and species or "Bite")
  r.busyUntil=now+wind+.36
  task.delay(wind,function()
   if s.r~=r or s.duel or s.bond or s.target~=t or r.hp<=0 or t.hp<=0 or t.bondOwner or (r.position-t.position).Magnitude>reach+2 or blocked(r,flat(t.position-r.position)) then return end
   local d=C.Species[r.g.species].damage+(r.g.path=="Dusk" and r.g.stage*4 or 0)+stat(r.g,"Offense")*2
-  if special and species=="Bear" then
+  if special and species=="Bear" and reach<=8 then
    r.shieldUntil=math.max(r.shieldUntil or 0,now+2.4)
    for _,w in pairs(wild) do
     if (w.position-r.position).Magnitude<=8 and not w.bondOwner and not blocked(r,flat(w.position-r.position)) then hurt(p,s,w,d*1.35) end
@@ -673,21 +704,13 @@ local function wildStep(w,dt,now)
  local species=C.Species[w.g.species].style
  local profile=profiles[species]
  local e=w.enemy
- if e and (not e.model.Parent or e.hp<=0 or (e.position-w.home).Magnitude>39) then
+ if e and (not Tactics.available(states[e.owner],e,now) or (e.position-w.home).Magnitude>39) then
   w.echo=nil;w.enemy=nil;w.intent=nil;w.wanderGoal=w.home;w.wanderUntil=now+6;w.pause=0;e=nil
  end
  if not e and now>=(w.scan or 0) then
   w.scan=now+.4
-  local best=B.radius(w.g)
-  local awake=now>=(w.calmUntil or 0) and w.activity~="Sleeping"
-  for p,s in pairs(states) do
-   local r=s.r
-   if awake and r and now>=(r.readyAt or 0) and not s.bond and r.hp>0 and not s.duel and best>0 then
-    local d=(r.position-w.position).Magnitude
-    if d<best and (r.position-w.home).Magnitude<32 and not blocked(w,flat(r.position-w.position)) then
-     e=r;best=d
-    end
-   end
+  if now>=(w.calmUntil or 0) and w.activity~="Sleeping" and not w.trainer and not w.claimed then
+   e=Tactics.nearest(w,states,B.radius(w.g),now,blocked)
   end
   w.enemy=e
  end
@@ -709,6 +732,14 @@ local function wildStep(w,dt,now)
    return
   end
   local player=states[e.owner]
+  if e.isPlayer then
+   local before=e.hum.Health
+   local damage=(w.boss and 15 or 6)*(q.special and 1.4 or 1)*((w.weakUntil or 0)>now and .6 or 1)
+   if player.order=="Circle" and player.r and (player.r.position-e.position).Magnitude<=14 then damage*=.58 end
+   e.hum:TakeDamage(damage)
+   feedback(e.owner,e,"Taken",before-e.hum.Health)
+   return
+  end
   local reaction=(e.reactionUntil or 0)>now and e.reaction
   if reaction=="Dodge" then
    remote:FireClient(e.owner,"Tactic","Evaded");return
@@ -728,12 +759,20 @@ local function wildStep(w,dt,now)
    else damage*=1.45;e.slowUntil=now+1.4 end
   end
   receiveHit(e,damage,now)
+  if player and e~=player.r then
+   e.model:SetAttribute("Injured",e.hp<maxhp(e.g)*.27)
+   if e.hp<=0 then
+    e.model:Destroy()
+    sync(e.owner,player,e.g.species.." exhausted  •  Recall to regroup",true)
+   end
+  end
   local s=states[e.owner]
   if s and s.r==e and (e.reflectUntil or 0)>now then hurt(e.owner,s,w,damage*.6) end
   return
  end
  if now<(w.recover or 0) then return end
  local distance=(e.position-w.position).Magnitude
+ local moveDef=Moves[w.g.species]
  local special=now>=(w.nextSkill or 0) or w.echo==true
  if species=="Fox" and not special and distance<5 and now>(w.evade or 0) then
   w.evade=now+4
@@ -741,30 +780,34 @@ local function wildStep(w,dt,now)
   if side.Magnitude>.1 then w.flank=e.position+side.Unit:Cross(Vector3.yAxis)*7;w.flankUntil=now+.55 end
  end
  if now<(w.flankUntil or 0) then move(w,route(w,w.flank),dt,false) return end
- if distance>(special and profile.range or 4.4) or blocked(w,flat(e.position-w.position)) then
+ if distance>(special and moveDef.range or 4.4) or blocked(w,flat(e.position-w.position)) then
   move(w,route(w,e.position),dt,false) return
  end
  stalk(w,e,dt,100)
  if now-w.hit<(w.echo and .85 or w.titanPhase==3 and 1.1 or 1.5) then return end
- local wind=special and (w.echo and .78 or profile.wind) or .49
- local center=special and species~="Bear" and e.position or w.position
- local radius=special and profile.radius or 5.5
+ local wind=special and (w.echo and .78 or math.max(profile.wind,moveDef.wind)) or .49
+ local center=special and e.position or w.position
+ local radius=special and moveDef.radius or 5.5
  if special and w.boss and w.titanPhase then
   center=e.position;radius=w.titanPhase==3 and 9 or 6
  end
  w.intent={at=now+wind,target=e,center=center,radius=radius,special=special}
  w.hit=now
  e.combatUntil=now+12
+ local state=states[e.owner]
+ state.danger=now+6
+ if state.r then state.r.combatUntil=now+12 end
+ if state.r and not state.target and (state.mode=="Defend" or state.order=="Assault" and state.mode~="Retreat") then state.target=w end
  w.model:SetAttribute("Aim",center)
  animate(w,now,wind,special and species or "Bite")
  if special then
-  local name=profile.name
+  local name=moveDef.name
   if w.boss and w.titanPhase then
    name=w.titanPhase==3 and "Tempest" or "Twin quake"
    if w.echo then w.echo=nil;name="Aftershock" else w.echo=true end
   end
-  w.nextSkill=now+(w.titanPhase==3 and 3.5 or profile.rest)
-  remote:FireClient(e.owner,"Warning",{at=now+wind,center=center,radius=radius,species=species,name=name})
+  w.nextSkill=now+(w.titanPhase==3 and 3.5 or moveDef.rest)
+  remote:FireClient(e.owner,"Warning",{at=now+wind,center=center,radius=radius,species=species,targetKind=e.isPlayer and "Player" or state.r==e and "Lead" or "Ally",name=name.." → "..(e.isPlayer and "You" or e.g.species)})
  end
 end
 local context={
@@ -780,13 +823,29 @@ local function escort(p,s,root,dt,now)
  local fighting=target and target.hp>0 and not target.bondOwner and not target.trainer and
   (target.position-root.Position).Magnitude<80 and not s.bond and not s.duel
  for i,a in ipairs(s.allies) do
-  if now<a.readyAt then continue end
-  local goal=root.CFrame*Party.offset(i)
+  if a.hp<=0 or now<a.readyAt then continue end
+  local goal=s.anchor*Tactics.offset(s.order,i+1,#s.allies+1,s.gap)
+  local def=Moves[a.g.species]
+  local radius=math.max(s.gap*.84,s.order=="Spread" and 8 or s.order=="Assault" and 5.2 or 6)
+  if now<(a.busyUntil or 0) and fighting then stalk(a,target,dt,100);continue end
   if fighting then
    local side=flat(root.Position-target.position)
    local dir=side.Magnitude>.1 and side.Unit or Vector3.zAxis
-   goal=target.position+CFrame.Angles(0,(i%2==0 and 1 or -1)*(.45+.55*math.ceil(i/2)),0):VectorToWorldSpace(dir)*5
+   local angle=(i%2==0 and 1 or -1)*(i<=2 and 1.16 or 2.48)
+   goal=target.position+CFrame.Angles(0,angle,0):VectorToWorldSpace(dir)*radius
    a.face=target.position
+  end
+  -- A little separation keeps blocked paths from stacking the group.
+  for _,other in ipairs(s.allies) do
+   if other~=a and other.hp>0 then
+    local away=flat(a.position-other.position)
+    if away.Magnitude<3.6 and away.Magnitude>.01 then goal+=away.Unit*(3.6-away.Magnitude) end
+   end
+  end
+  if fighting then
+   local away=flat(a.position-s.r.position)
+   local desired=math.min(7,(a.scale+s.r.scale)*1.85)
+   if away.Magnitude<desired and away.Magnitude>.01 then goal+=away.Unit*(desired-away.Magnitude) end
   end
   if (a.position-goal).Magnitude>100 then
    a.velocity=Vector3.zero;a.waypoints=nil
@@ -794,14 +853,23 @@ local function escort(p,s,root,dt,now)
   elseif (goal-a.position).Magnitude>2 then move(a,route(a,goal),dt,false)
   elseif fighting then stalk(a,target,dt,100)
   elseif a.velocity then a.velocity=nil;Rig.pose(a,a.position,a.yaw,false,false,dt) end
-  if fighting and now>=a.nextAssist and now>=(s.assistAt or 0) and (a.position-target.position).Magnitude<8
+  if fighting and now>=a.nextAssist and now>=(s.assistAt or 0) and (a.position-target.position).Magnitude<radius+2.5
     and (target.boss or target.hp>target.max*.3) and not blocked(a,flat(target.position-a.position)) then
-   a.nextAssist=now+4.4;s.assistAt=now+.58
-   animate(a,now,.36,"Bite")
-   task.delay(.36,function()
-    if s.allies[i]~=a or not s.r or s.r.hp<=0 or s.duel or s.bond or s.target~=target or target.hp<=0 or
-      target.trainer or target.bondOwner or (a.position-target.position).Magnitude>9 or blocked(a,flat(target.position-a.position)) then return end
-    hurt(p,s,target,C.Species[a.g.species].damage*.42,a)
+   a.nextAssist=now+def.rest*(s.order=="Assault" and .78 or 1)
+   s.assistAt=now+.58;a.busyUntil=now+def.wind+.18
+   a.model:SetAttribute("Aim",target.position)
+   animate(a,now,def.wind,C.Species[a.g.species].style)
+   task.delay(def.wind,function()
+    if a.hp<=0 or s.allies[i]~=a or not s.r or s.r.hp<=0 or s.duel or s.bond or s.target~=target or target.hp<=0 or
+      target.trainer or target.bondOwner or (a.position-target.position).Magnitude>radius+3 or blocked(a,flat(target.position-a.position)) then return end
+    local weakest=s.r
+    for _,ally in s.allies do
+     if ally.hp>0 and ally.hp/maxhp(ally.g)<weakest.hp/maxhp(weakest.g) then weakest=ally end
+    end
+    if def.role=="Ward" then weakest.shieldUntil=workspace:GetServerTimeNow()+2.2
+    elseif def.role=="Mend" then heal(p,weakest,math.ceil(maxhp(weakest.g)*.09))
+    elseif def.role=="Expose" then target.exposeUntil=workspace:GetServerTimeNow()+1.8 end
+    hurt(p,s,target,C.Species[a.g.species].damage*(def.role=="Strike" and .68 or .42),a)
    end)
   end
  end
@@ -812,10 +880,13 @@ Run.Heartbeat:Connect(function(dt) elapsed+=dt;ticktime+=dt;if elapsed<.033 then
  Frontier.tick(states,wild,spawnWild,now)
  eco.tick(now)
  life.step(dt,now)
- for p,s in pairs(states) do if s.duel then continue end;local r=s.r;local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart");checkBond(p,s,now);if ticktime>=.5 and root and s.ready then discover(p,s,root.Position) end;if r and root then
+ for p,s in pairs(states) do Tactics.avatar(p,s);if s.duel then continue end;local r=s.r;local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart");checkBond(p,s,now);if ticktime>=.5 and root and s.ready then discover(p,s,root.Position) end;if r and root then
  if now<(r.readyAt or 0) then continue end
+ if not s.anchor or (root.Position-s.anchor.Position).Magnitude>2.8 or s.anchor.LookVector:Dot(root.CFrame.LookVector)<.64 then
+  s.anchor=root.CFrame;r.followGoal=nil
+ end
  escort(p,s,root,dt,now)
- r.energy=math.min(100,r.energy+8*dt);if r.g.trait=="Regenerator" then r.hp=math.min(maxhp(r.g),r.hp+dt) end;local t=s.target;if s.mode=="Defend" and (not t or t.hp<=0) then for _,w in pairs(wild) do if w.enemy==r then s.target=w;break end end;t=s.target end
+ r.energy=math.min(100,r.energy+8*dt);if r.g.trait=="Regenerator" then r.hp=math.min(maxhp(r.g),r.hp+dt) end;local t=s.target;if s.mode=="Defend" and (not t or t.hp<=0) then for _,w in pairs(wild) do if w.enemy and w.enemy.owner==p then s.target=w;break end end;t=s.target end
  if r.dodgeGoal and r.reaction=="Dodge" and now<r.reactionUntil then
   r.pace=24;r.face=t and t.position;move(r,r.dodgeGoal,dt,t~=nil);r.pace=nil
  elseif t and t.hp>0 and not t.bondOwner and (t.position-root.Position).Magnitude<80 then
@@ -828,7 +899,7 @@ Run.Heartbeat:Connect(function(dt) elapsed+=dt;ticktime+=dt;if elapsed<.033 then
    goal=root.Position-root.CFrame.LookVector*8
    r.followGoal=nil
   end
-  if not goal or (s.mode~="Retreat" and (root.Position-(r.followAnchor or root.Position)).Magnitude>5) then r.followAnchor=root.Position;goal=root.Position-root.CFrame.LookVector*5+root.CFrame.RightVector*3;r.followGoal=goal end;if (goal-r.position).Magnitude>90 then r.velocity=Vector3.zero;r.waypoints=nil;Rig.pose(r,ground(goal),r.yaw,false,false,dt) else move(r,route(r,goal),dt,false) end end
+  if not goal or (s.mode~="Retreat" and (root.Position-(r.followAnchor or root.Position)).Magnitude>5) then r.followAnchor=root.Position;goal=s.anchor*Tactics.offset(s.order,1,#s.allies+1,s.gap);r.followGoal=goal end;if (goal-r.position).Magnitude>90 then r.velocity=Vector3.zero;r.waypoints=nil;Rig.pose(r,ground(goal),r.yaw,false,false,dt) else move(r,route(r,goal),dt,false) end end
  if r.hp<=0 then clear(s);sync(p,s,"Creature defeated; summon again") elseif ticktime>=.5 then sync(p,s,nil,true) end end end
  -- Distant creatures retain needs and activities, but route at a lower rate.
  for _,w in pairs(wild) do
