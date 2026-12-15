@@ -74,7 +74,7 @@ local function save(p,s,release)
  while s.saving do task.wait(.1) end;if not s.loaded or (s.releasing and not release) then return end;s.saving=true
  local ok,result=updateProfile(function() return DS:UpdateAsync("p"..p.UserId,function(old)
  if type(old)~="table" or old.session~=session then return nil end
- return {payload=s.data,session=release and "" or session,expires=release and 0 or os.time()+180}
+ return {payload=s.ready and Party.snapshot(s) or s.data,session=release and "" or session,expires=release and 0 or os.time()+180}
  end) end);s.saving=false;if release and ok then s.loaded=false end
  if not ok then warn("Beastbound save: "..tostring(result)) elseif not result then s.loaded=false;p:Kick("Save session lost. Please rejoin.") end
 end
@@ -90,6 +90,7 @@ local function setup(p)
  if ok and not data then p:Kick("Your creatures are active in another server. Try again shortly.");return end
  if not ok and not Run:IsStudio() then p:Kick("Saving unavailable. Please try again.");return end
  s.loaded=ok;if ok then s.data=data.payload end
+ s.party=Party.restore(s.data)
  Research.refresh(s.data)
  for _,g in ipairs(s.data.creatures) do B.prepare(g) end
  s.ready=true
@@ -501,15 +502,31 @@ remote.OnServerEvent:Connect(function(p,cmd,arg)
   if now<(s.lockUntil or 0) or (r and now<(r.combatUntil or 0)) then sync(p,s,"Combat lockout active");return end
   if r then clear(s) else
    local yaw=math.atan2(-root.CFrame.LookVector.X,-root.CFrame.LookVector.Z)
+   -- Only accept a horizontal heading. The server picks all spawn positions.
+   if type(arg)=="number" and math.abs(arg)<=math.pi then yaw=arg end
    local start=now+.16
    -- Fan out in the player's view. Never project through a solid wall.
+   local reserved={}
    local function entry(slot)
     local side=slot%2==0 and 1 or -1
     local row=math.ceil(slot/2)
-    local delta=root.CFrame:VectorToWorldSpace(Vector3.new(side*row*5,0,-10+row*1.75))
-    local hit=workspace:Raycast(root.Position,delta,ignoreWall)
-    if hit then delta=delta.Unit*math.max(0,hit.Distance-2) end
-    return root.Position+delta
+    local best,bestScore=root.Position,-1
+    -- Try the front arc first, then its flanks. Keep a fallback for tight rooms.
+    for _,turn in {0,1,-1,2,-2,3,-3,4,-4,5,-5,6} do
+     local angle=yaw+side*(row*.49+turn*math.pi/6)
+     local delta=Vector3.new(-math.sin(angle),0,-math.cos(angle))*14
+     local hit=workspace:Raycast(root.Position,delta,ignoreWall)
+     if hit then delta=delta.Unit*math.max(0,hit.Distance-2.5) end
+     local candidate=root.Position+delta
+     local spacing=delta.Magnitude
+     for _,point in reserved do spacing=math.min(spacing,(point-candidate).Magnitude) end
+     if spacing>bestScore and math.abs(ground(candidate).Y-root.Position.Y+3)<3 then
+      best,bestScore=candidate,spacing
+      if spacing>=6.5 and delta.Magnitude>11 then break end
+     end
+    end
+    table.insert(reserved,best)
+    return best
    end
    s.r=make(g,entry(0),start,yaw)
    s.r.owner=p

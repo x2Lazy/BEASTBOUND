@@ -59,3 +59,11 @@ Press B near an eligible beast. Watch the calls. Before the first answer in roun
 Studio checks used temporary save-free data. Verified five summons, sixth rejection, recall, dodge, a finishing strike, four assistants attacking, seal cleanup, all eight burst presets, early capture and a three-round capture. The server module tests cover both roll boundaries, invalid tokens, timing, slot limits and repeat selections. Final camera layout still needs visual review because the last viewport was 1 × 1. Mobile, multiplayer and independent art review remain open. No live publication.
 
 Vault references include Threat Modeling a Roblox Game and Replicating VFX - Server Validates, Clients Render.
+
+## v0.413 preview · Formation saves
+
+The lead and ordered allies now survive a rejoin. Press T to summon them again. The existing profile stores up to four ally references by species, seed and roster index. Old profiles start with no allies. Invalid, missing, duplicate or lead references are skipped. The normal autosave, departure and session checks remain in place.
+
+Summon placement uses the camera heading, checks nearby walls and spaces the entrance circles apart. The artwork clears the raised plaza in Oakheart. In two Studio sessions using an isolated serialized profile, the same lead and four ally seeds returned in order after a lead swap. Two Wolves were distinct. Five summons and zero leftover effect parts were verified. No live store was used. Review crowding during regrouping and missing terrain near the stalls seen in the last capture before publishing.
+
+Vault references include Cookbook - Data and Saving and Session Locking and Profile Libraries.

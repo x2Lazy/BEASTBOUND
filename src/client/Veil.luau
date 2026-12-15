@@ -54,6 +54,20 @@ end
 function Veil.open(pos,sc,color)
  local small=player:GetAttribute("ReducedFX")
  local radius=math.clamp(3.5*sc,2.6,8)
+ -- Non-queryable decorative disks sit above the road. Lift only the artwork
+ -- where the circle overlaps them, leaving gameplay and creature roots alone.
+ local scenery=workspace:FindFirstChild("BeastboundScenery")
+ if scenery then
+  for _,name in {"Plaza","Seal border","Seal"} do
+   local disk=scenery:FindFirstChild(name)
+   if disk and disk:IsA("BasePart") then
+    local delta=(disk.Position-pos)*V(1,0,1)
+    if delta.Magnitude<=radius+disk.Size.Z*.5 then
+     pos=pos+Vector3.yAxis*math.max(0,disk.Position.Y+disk.Size.X*.5-pos.Y)
+    end
+   end
+  end
+ end
  local p=anchor(C(pos+Vector3.yAxis*.12),2)
  local ui=Instance.new("SurfaceGui")
  ui.Face=Enum.NormalId.Top;ui.CanvasSize=Vector2.one*512;ui.LightInfluence=0;ui.Brightness=1.8
