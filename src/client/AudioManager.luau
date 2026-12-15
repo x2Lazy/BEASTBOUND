@@ -1,0 +1,140 @@
+-- Required once by Audio.client. Keep the same approved recordings until new IDs clear moderation.
+local function start()
+local RS=game:GetService("ReplicatedStorage")
+local player=game:GetService("Players").LocalPlayer
+local ids=require(RS:WaitForChild("BeastboundShared"):WaitForChild("AudioConfig"))
+local output=Instance.new("AudioDeviceOutput",script)
+output.Player=player
+local buses={}
+for _,name in {"Music","SFX","UI","Voice","Ambience"} do
+ local group=Instance.new("SoundGroup")
+ group.Name=name
+ group.Parent=game:GetService("SoundService")
+ local fader=Instance.new("AudioFader",script)
+ fader.Name=name
+ local wire=Instance.new("Wire",fader)
+ wire.SourceInstance=fader;wire.TargetInstance=output
+ -- SoundGroups mix legacy sounds. AudioPlayers use equivalent wired faders.
+ local function update()
+  group.Volume=math.clamp(player:GetAttribute("Level"..name) or 1,0,1)
+  fader.Volume=group.Volume
+ end
+ player:GetAttributeChangedSignal("Level"..name):Connect(update)
+ update()
+ buses[name]=fader
+end
+local bank={}
+local channels={Wolf="Voice",Fox="Voice",Bear="Voice",Click="UI",Chime="UI",Ambience="Ambience"}
+local last={}
+for name,id in pairs(ids) do
+ local clip=Instance.new("AudioPlayer")
+ clip.Name=name
+ clip.Asset="rbxassetid://"..id
+ clip.Parent=script
+ local wire=Instance.new("Wire",clip)
+ wire.SourceInstance=clip
+ wire.TargetInstance=buses[channels[name] or "SFX"]
+ bank[name]=clip
+end
+local function play(name,volume,pitch)
+ local clip=bank[name]
+ if not clip or os.clock()-(last[name] or -100)<.09 then return end
+ last[name]=os.clock()
+ local active=0
+ for _,v in bank do if v.IsPlaying then active+=1 end end
+ if active>=8 and not clip.IsPlaying then return end
+ clip.Volume=volume
+ clip.PlaybackSpeed=pitch or 1
+ clip.TimePosition=0
+ clip:Play()
+end
+local atlas=require(RS.BeastboundShared.Atlas)
+local function layer(name)
+ local a=Instance.new("AudioPlayer",script)
+ a.Name=name;a.Looping=true;a.Volume=0
+ local wire=Instance.new("Wire",a);wire.SourceInstance=a;wire.TargetInstance=buses[name:sub(1,5)=="Music" and "Music" or "Ambience"]
+ return a
+end
+local rain=layer("Rain")
+rain.Asset="rbxassetid://9112857056"
+local tracks={{layer("MusicA"),layer("AirA")},{layer("MusicB"),layer("AirB")}}
+local function mix(a,to)
+ game:GetService("TweenService"):Create(a,TweenInfo.new(1.8),{Volume=to}):Play()
+end
+local intensity="explore"
+local battleUntil=0
+local function combatMusic(target)
+ if target then
+  battleUntil=os.clock()+4
+  intensity="combat"
+  if target==8 or target>=121 and target<=126 then intensity="boss" end
+ end
+end
+task.spawn(function()
+ local id,slot,wet=nil,1,false
+ while task.wait(.5) do
+  local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+  if not root then continue end
+  local region=atlas.region(root.Position.X,root.Position.Z)
+  local mode=os.clock()<battleUntil and intensity or "explore"
+  local key=region..mode
+  if key~=id then
+   local zone=atlas.zones[region]
+   id=key
+   local old=tracks[slot]
+   for _,a in old do mix(a,0) end
+   slot=3-slot
+   for i,a in tracks[slot] do
+    a:Stop()
+    local music=mode=="boss" and atlas.zones[7].music or mode=="combat" and atlas.zones[6].music or zone.music
+    a.Asset="rbxassetid://"..(i==1 and music or zone.amb)
+    a.Volume=0;a:Play();mix(a,i==1 and (mode=="explore" and .115 or .073) or .084)
+   end
+   task.delay(2,function() if old~=tracks[slot] then for _,a in old do a:Stop() end end end)
+  end
+  local raining=workspace:GetAttribute("Weather")=="Rain"
+  if wet~=raining then
+   wet=raining
+   if wet then rain:Play() end
+   mix(rain,wet and .13 or 0)
+   task.delay(2,function() if not wet then rain:Stop() end end)
+  end
+ end
+end)
+RS:WaitForChild("BeastboundCommand").OnClientEvent:Connect(function(kind,data)
+ if kind=="State" then combatMusic(data.target)
+ elseif kind=="Effect" then
+  local cam=workspace.CurrentCamera
+  if not cam then return end
+  local d=(data.position-cam.CFrame.Position).Magnitude
+  if d<80 then play(data.element,.24*(1-d/80),data.size>3 and .9 or 1.1) end
+ elseif kind=="CombatNumber" then
+  if data.kind=="Heal" or data.kind=="Finish" then play("Chime",.2,1.2)
+  else play("Hit",.14,data.kind=="Taken" and .72 or 1.15) end
+ elseif kind=="SkillCue" or kind=="Warning" then
+  play(data.species,.28,data.species=="Fox" and 1.55 or 1)
+ elseif kind=="BondEnd" then
+  if data=="Creature bonded!" then play("Chime",.38) else play("Click",.23,.6) end
+ elseif kind=="Step" then play("Click",.19,1.25) end
+end)
+local gui=player:WaitForChild("PlayerGui"):WaitForChild("BeastboundHUD")
+gui:WaitForChild("LocalCue").Event:Connect(function(i) play("Chime",.16,({.82,1.05,1.35})[i]) end)
+local roots={BeastboundHUD=true,Skytrail=true,VerdantAtlas=true,FieldNotes=true}
+local bound=setmetatable({},{__mode="k"})
+local function bind(v)
+ if not v:IsA("GuiButton") or bound[v] then return end
+ local root=v:FindFirstAncestorWhichIsA("ScreenGui")
+ if not root or not roots[root.Name] then return end
+ bound[v]=true
+ v.MouseEnter:Connect(function() play("Click",.035,1.4) end)
+ v.SelectionGained:Connect(function() play("Click",.045,1.35) end)
+ v.Activated:Connect(function()
+  local confirm=v.Name=="Continue" or v.Name=="Play"
+  play(confirm and "Chime" or "Click",.12,v.Name=="Back" and .8 or 1)
+ end)
+end
+local pg=player:WaitForChild("PlayerGui")
+pg.DescendantAdded:Connect(bind)
+for _,v in pg:GetDescendants() do bind(v) end
+end
+return start
