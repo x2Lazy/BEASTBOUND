@@ -300,7 +300,8 @@ local function drawJournal()
  if not g then index=state.active;g=active() end
  local accent=C.Colors[g.element]
  local isActive=index==state.active
- field(content,string.format('ROSTER   %02d / 200',#state.creatures),0,0,.31,.08,gold,14)
+ local party=state.party or {}
+ field(content,string.format('FORMATION   %d / 5',1+#party),0,0,.31,.08,gold,14)
  roster=Instance.new('ScrollingFrame')
  roster.Name='Roster'
  roster.BackgroundTransparency=1
@@ -320,7 +321,7 @@ local function drawJournal()
   F.line(card,UDim2.fromScale(.04,.5),UDim2.new(0,3,.58,0),tint,.05)
   edge(card,i==index and gold or ink:Lerp(tint,.38))
   field(card,v.species..'   Lv. '..v.level,.04,.09,.92,.36,Color3.new(1,1,1),17)
-  field(card,(i==state.active and 'ACTIVE   •   ' or '')..v.element..'   /   '..v.genes.rarity,.04,.53,.92,.31,tint,13)
+  field(card,(i==state.active and 'LEAD   •   ' or table.find(party,i) and 'ALLY   •   ' or '')..v.element..'   /   '..v.genes.rarity,.04,.53,.92,.31,tint,13)
  end
  roster.CanvasPosition=Vector2.new(0,rosterY)
  local page=frame(content,UDim2.fromScale(.66,.99),UDim2.fromScale(.34,0),ink)
@@ -370,16 +371,22 @@ local function drawJournal()
  preview.mastery=g.mastery or 0
  preview.info=field(page,string.format('%d skill points     •     %d mastery',g.points,g.mastery or 0),.03,.66,.94,.062,gold,16)
  field(page,(g.moonlit and 'Moonlit  •  ' or '')..g.genes.rarity..(g.genes.mutation and '  •  Mutant' or '')..'   /   '..math.round(g.genes.size*100)..'% size    •    Seed '..g.seed,.04,.74,.92,.048,frost,12)
- local action=button(page,'',UDim2.fromScale(.86,.128),UDim2.fromScale(.07,.835),function()
+ local inParty=table.find(party,index)
+ local action=button(page,isActive and 'View powers' or 'Set lead',UDim2.fromScale(.38,.128),UDim2.fromScale(.045,.835),function()
   if isActive then mode='Tree';rebuild()
-  elseif state.summoned then panel.Visible=false;notify('Dismiss your companion before switching.')
-  elseif workspace:GetServerTimeNow()>=(state.lockUntil or 0) then send('Select',index) end
+  elseif state.summoned then notify('Recall your formation with T first.')
+  elseif workspace:GetServerTimeNow()>=(state.lockUntil or 0) then send('Select',index)
+  else notify('Still recovering') end
  end,ink:Lerp(accent,.3))
  edge(action,accent)
- local cap=action:FindFirstChildOfClass('UITextSizeConstraint')
- cap.MaxTextSize=17
- action.Text=isActive and 'View powers' or state.summoned and 'Close to dismiss companion' or
-  workspace:GetServerTimeNow()<(state.lockUntil or 0) and 'Combat locked' or 'Set active'
+ local text=state.summoned and 'Recall all' or isActive and 'Summon  •  '..(1+#party) or inParty and 'Remove ally' or #party==4 and 'Party full' or 'Add ally'
+ local join=button(page,text,UDim2.fromScale(.5,.128),UDim2.fromScale(.455,.835),function()
+  if state.summoned or isActive then send('Summon')
+  elseif not inParty and #party==4 then notify('Remove an ally first.')
+  else send('Party',index) end
+ end,ink:Lerp(gold,.22))
+ edge(join,gold)
+
 end
 
 -- Only animate the inspected rig. Keep paws planted and pivot around joints.
@@ -776,7 +783,13 @@ for i,name in ipairs(actions) do
  edge(keys[i],tints[i])
  Art.add(keys[i],({"Heart","Leaf","Rush"})[i],UDim2.fromScale(.38,-.19),UDim2.fromScale(.24,.39))
 end
-button(challenge,'Release  /  B',UDim2.fromScale(.36,.128),UDim2.fromScale(.32,.815),function() send('CancelBond') end)
+local bind=button(challenge,'',UDim2.fromScale(.57,.128),UDim2.fromScale(.05,.835),function()
+ if bond and bond.ready and bond.step==1 and not bond.waiting and bond.round<3 then
+  bond.waiting=workspace:GetServerTimeNow();send('Bind',bond.token)
+ end
+end,ink:Lerp(sea,.3))
+edge(bind,sea)
+button(challenge,'Release  /  B',UDim2.fromScale(.29,.128),UDim2.fromScale(.66,.835),function() send('CancelBond') end)
 local beats={}
 local function showBond(data)
  for _,b in ipairs(beats) do b:Destroy() end
@@ -785,6 +798,7 @@ local function showBond(data)
   beats[i]=F.line(challenge,UDim2.fromScale(.5+(i-(#data.pattern+1)/2)*.045,.793),UDim2.fromOffset(7,7),rim,0,45)
  end
  panel.Visible=false
+ bind.Text='';bind.Active=false
  bond=data
  bond.step=1
  hud.Visible=false
@@ -798,6 +812,9 @@ local function trial(now)
  local index=math.floor((now-q.start)/q.beat)+1
  local count=#q.pattern
  q.ready=index>count and now<q.deadline
+ bind.Active=q.ready and q.step==1 and q.round<3
+ bind.Text=q.round==3 and 'Finish for 100% trust' or q.step>1 and 'Building trust…' or (q.ready and 'Risk bond  •  ' or 'Early chance  •  ')..q.chance..'%'
+ bind.TextColor3=bind.Active and sea or frost
  if q.waiting and now-q.waiting>.65 then q.waiting=nil end
  local activeCue=index>=1 and index<=count and ((now-q.start)%q.beat)<q.beat*.8 and q.pattern[index]
  for i,b in ipairs(beats) do b.BackgroundColor3=q.ready and i<q.step and sea or not q.ready and i==index and gold or rim end
@@ -808,8 +825,8 @@ local function trial(now)
   cue.Text=activeCue and actions[activeCue] or '·'
   guide.Text='WATCH     '..index..'  /  '..count
  else
-  cue.Text='Your turn'
-  guide.Text='Repeat the pattern     '..(q.step-1)..'  /  '..count
+  cue.Text=q.round<3 and q.step==1 and 'Repeat or risk a bond' or 'Your turn'
+  guide.Text=q.step==1 and q.round<3 and 'Repeat for better odds. A failed roll ends this attempt.' or 'Repeat the pattern     '..(q.step-1)..'  /  '..count
  end
  for i,key in ipairs(keys) do
   key.BackgroundColor3=i==activeCue and tints[i] or q.ready and ink:Lerp(tints[i],.24) or ink
@@ -983,7 +1000,7 @@ remote.OnClientEvent:Connect(function(kind,s,book)
   s.creatures=state.creatures;s.research=state.research
   if s.creatures[s.active] then s.creatures[s.active].mastery=s.mastery end
  end
- if state and state.active~=s.active then inspected=nil end;state=s;local g=active();updateHud(s,g);if s.message then notify(s.message) end;local sig=g and (tostring(s.research and s.research.enabled)..':'..tostring(s.active)..':'..tostring(g.charm)..':'..#s.creatures..':'..g.points..':'..g.level..':'..g.xp..':'..tostring(g.path)..':'..tostring(s.summoned)..':'..tostring((s.lockUntil or 0)>workspace:GetServerTimeNow())..':'..table.concat(slots(),',')) or 'empty';if sig~=signature then signature=sig;if panel.Visible then rebuild() end elseif preview and preview.info and g and (not inspected or inspected==s.active) and preview.mastery~=(g.mastery or 0) then preview.mastery=g.mastery or 0;preview.info.Text=string.format('%d skill points     •     %d mastery',g.points,preview.mastery) end end)
+ if state and state.active~=s.active then inspected=nil end;state=s;local g=active();updateHud(s,g);if s.message then notify(s.message) end;local sig=g and (tostring(s.research and s.research.enabled)..':'..tostring(s.active)..':'..tostring(g.charm)..':'..#s.creatures..':'..g.points..':'..g.level..':'..g.xp..':'..tostring(g.path)..':'..tostring(s.summoned)..':'..table.concat(s.party or {},',')..':'..tostring((s.lockUntil or 0)>workspace:GetServerTimeNow())..':'..table.concat(slots(),',')) or 'empty';if sig~=signature then signature=sig;if panel.Visible then rebuild() end elseif preview and preview.info and g and (not inspected or inspected==s.active) and preview.mastery~=(g.mastery or 0) then preview.mastery=g.mastery or 0;preview.info.Text=string.format('%d skill points     •     %d mastery',g.points,preview.mastery) end end)
 local mouse=P:GetMouse();mouse.Button1Down:Connect(function() if gui:GetAttribute("Welcome") or gui:GetAttribute("Pack") or conversation.Visible or bond or panel.Visible or gui:GetAttribute("MapOpen") then return end;local m=mouse.Target and mouse.Target:FindFirstAncestorOfClass('Model');if m and m:GetAttribute('WildIndex') then selected=m:GetAttribute('WildIndex');notify('Target: '..m.Name) end end)
 Input.InputBegan:Connect(function(i,processed) if processed or gui:GetAttribute("Welcome") or gui:GetAttribute("Pack") or conversation.Visible or gui:GetAttribute("MapOpen") then return end;local k=i.KeyCode.Name;if bond then
   if k=='B' then send('CancelBond') end

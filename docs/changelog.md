@@ -47,3 +47,15 @@ Studio checks included ten active lake species, three area transitions, 180 fiel
 ## Frame time · review build
 
 Reused terrain buffers, narrowed lake searches without changing terrain samples, cached moving parts by joint and skipped wildlife ranking when every nearby creature qualifies. Batched grass movement and removed orphan tree decorations on stream-out. Hidden map markers skip position updates. Added a full-detail frame probe and terrain comparison test. See [measurements](performance.md) for the remaining 60 FPS gap. No graphics presets changed.
+
+## v0.413 preview · Veil
+
+Open Journal (I) while recalled, select a creature and choose Add ally. The lead and up to four allies rise from separate seals when you press T. Press T again outside combat to recall everyone. Set lead swaps a selected ally with the current lead. The formation lasts for the session. No profile migration is required.
+
+Allies follow and flank the commanded target, pause during duels and bonding, and stop assisting at low health on ordinary wildlife. The lead keeps XP, energy, cooldowns, manual powers and dodge (Z). Added timed attack sweeps, direction-aware dodge and landing, elemental bursts, recovery effects and arrival audio.
+
+Press B near an eligible beast. Watch the calls. Before the first answer in round one or two, choose the displayed chance to attempt an immediate bond. A failed roll ends the encounter. Alternatively, repeat the calls in order. Completing round three guarantees the bond. Difficulty, mistakes and calming rations affect early odds. Fixed the missing player state in the round token generator.
+
+Studio checks used temporary save-free data. Verified five summons, sixth rejection, recall, dodge, a finishing strike, four assistants attacking, seal cleanup, all eight burst presets, early capture and a three-round capture. The server module tests cover both roll boundaries, invalid tokens, timing, slot limits and repeat selections. Final camera layout still needs visual review because the last viewport was 1 × 1. Mobile, multiplayer and independent art review remain open. No live publication.
+
+Vault references include Threat Modeling a Roblox Game and Replicating VFX - Server Validates, Clients Render.
