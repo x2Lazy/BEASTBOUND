@@ -252,11 +252,14 @@ Run.RenderStepped:Connect(function(dt)
  end
  if #bodies>0 then workspace:BulkMoveTo(bodies,transforms,Enum.BulkMoveMode.FireCFrameChanged) end
 end)
+local bursts=require(script.Parent.EffectService)
+local free,labels={},{}
 local effects=Instance.new("Folder")
 effects.Name="LocalCombatEffects"
 effects.Parent=workspace
 local function piece(size,cf,color,shape)
- local p=Instance.new("Part")
+ local p=table.remove(free) or Instance.new("Part")
+ p.Transparency=0
  p.Name="Impact"
  p.Shape=shape or Enum.PartType.Block
  p.Size=size
@@ -274,7 +277,10 @@ end
 local function fade(part,duration,goal,delayTime)
  goal.Transparency=1
  Tween:Create(part,TweenInfo.new(duration,Enum.EasingStyle.Quad,Enum.EasingDirection.Out,0,false,delayTime or 0),goal):Play()
- Debris:AddItem(part,duration+(delayTime or 0)+.08)
+ task.delay(duration+(delayTime or 0)+.08,function()
+  if #free>=128 then part:Destroy();return end
+  part.Parent=nil;table.insert(free,part)
+ end)
 end
 local function arc(a,b,color)
  local previous=a
@@ -349,15 +355,19 @@ local palette={
 local lane=0
 local function number(data)
  lane=(lane+1)%3
- local anchor=piece(Vector3.one*.1,CFrame.new(data.position),Color3.new())
+ local cam=workspace.CurrentCamera
+ if not cam or (cam.CFrame.Position-data.position).Magnitude>145 then return end
+ local anchor=table.remove(labels) or piece(Vector3.one*.1,CFrame.new(data.position),Color3.new())
+ anchor.Position=data.position;anchor.Parent=effects
  anchor.Transparency=1
- local gui=Instance.new("BillboardGui")
+ local gui=anchor:FindFirstChild("CombatNumber") or Instance.new("BillboardGui")
  gui.Name="CombatNumber"
  gui.Size=UDim2.fromOffset(156,44)
  gui.AlwaysOnTop=true
  gui.StudsOffset=Vector3.new((lane-1)*1.3,0,0)
  gui.Parent=anchor
- local text=Instance.new("TextLabel")
+ local text=gui:FindFirstChildOfClass("TextLabel") or Instance.new("TextLabel")
+ text.TextTransparency=0
  text.BackgroundTransparency=1
  text.Size=UDim2.fromScale(1,1)
  text.Font=Enum.Font.GothamBold
@@ -372,10 +382,16 @@ local function number(data)
   {StudsOffset=gui.StudsOffset+Vector3.new((lane-1)*.45,2.3,0)}):Play()
  Tween:Create(text,TweenInfo.new(.33,Enum.EasingStyle.Linear,Enum.EasingDirection.Out,0,false,.42),
   {TextTransparency=1,TextStrokeTransparency=1}):Play()
- Debris:AddItem(anchor,.82)
+ task.delay(.86,function()
+  if #labels>=24 then anchor:Destroy();return end
+  anchor.Parent=nil;table.insert(labels,anchor)
+ end)
 end
 RS:WaitForChild("BeastboundCommand").OnClientEvent:Connect(function(kind,data)
- if kind=="Surge" then
+ if kind=="BondEnd" or kind=="Step" then
+  local root=game.Players.LocalPlayer.Character and game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+  if root then bursts.emit(kind=="Step" and "Progress" or data=="Creature bonded!" and "Bond" or "Break",root.Position) end
+ elseif kind=="Surge" then
   if not data.source or not data.aim or not data.source.Parent or not data.aim.Parent then return end
   local origin=data.source.Position
   if (workspace.CurrentCamera.CFrame.Position-origin).Magnitude>145 then return end
@@ -412,6 +428,6 @@ RS:WaitForChild("BeastboundCommand").OnClientEvent:Connect(function(kind,data)
  elseif kind=="CombatNumber" then number(data)
  elseif kind=="Effect" then
   local camera=workspace.CurrentCamera
-  if camera and (camera.CFrame.Position-data.position).Magnitude<(light and 60 or 150) and #effects:GetChildren()<(light and 38 or 125) then effect(data) end
+  if camera and (camera.CFrame.Position-data.position).Magnitude<(light and 60 or 150) and #effects:GetChildren()<(light and 38 or 125) then bursts.emit(data.element,data.position);effect(data) end
  end
 end)

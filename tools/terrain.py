@@ -1,0 +1,89 @@
+"""Blender background entry point. Run once with -- block, then -- final."""
+from pathlib import Path
+from math import hypot, sin, cos, exp, pi
+import re, sys, bpy, bmesh
+root=Path(__file__).resolve().parents[1]
+final=sys.argv[-1]=='final'
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene=bpy.context.scene
+src=root/'src/shared'
+atlas=(src/'Atlas.luau').read_text()
+centers=[(int(x),int(z)) for x,z in re.findall(r'x=(-?\d+),z=(-?\d+),(?:level|tint)=',atlas)]
+assert len(centers)==14
+def fade(x):
+ t=min(1,max(0,x))
+ return t*t*(3-2*t)
+def height(x,z):
+ d=lambda a,b:hypot(x-a,z-b)
+ # Folded north escarpment, southern caldera and a sunken forest between shelves.
+ h=11+7*sin(x/104)*cos(z/87)
+ for a,b,rx,rz,amplitude in [(-468,-550,228,90,81),(-590,199,104,127,72),(470,-549,230,155,131),(636,-184,87,205,74),(78,-579,108,190,82),(-362,543,182,87,70),(588,86,125,78,59),(-223,-127,72,91,33)]:
+  h+=amplitude*exp(-((x-a)/rx)**2-((z-b)/rz)**2)
+ h+=51*exp(-((d(400,400)-184)/52)**2)+100*fade((max(abs(x),abs(z))-660)/120)
+ if final:
+  h+=min(1,h/42)*(9*sin(x/23+cos(z/28))+5*cos(z/15+x/27)+3*sin(x/9+z/11))
+  if z>210 and x<50:h=.72*h+.28*round(h/9)*9
+  if x>260 and z< -135:h+=h*.16*abs(sin(x/34+z/42))
+ route=min(abs(x),abs(z),abs(x+600) if z<0 else 999,abs(z+300) if 0<x<550 else 999,abs(z-400) if 0<x<550 else 999)
+ h*=fade((route-12)/86)*fade((d(0,0)-155)/94)
+ for i,(a,b) in enumerate(centers):h*=fade((d(a,b)-(84 if i==6 else 45))/65)
+ for a,b in [(-494,-202),(532,-440),(-433,438)]:
+  h=h*fade((d(a,b)-48)/64)+40*(1-fade((d(a,b)-19)/30))
+ water=min(abs(x-226-38*sin(z*.011)-18*sin(z*.023))-17,d(-137,-375)-89,d(254,209)-79,abs(z+365-40*sin((x+137)*.013)-18*sin((x+137)*.025))-10 if x< -135 else 999)
+ return round(h*fade(water/32)-14*fade((7-water)/17))
+def mat(name,h):
+ m=bpy.data.materials.get(name)
+ if m:return m
+ m=bpy.data.materials.new(name);m.use_nodes=True
+ bs=m.node_tree.nodes.get('Principled BSDF')
+ col=tuple((n/255)**2.2 for n in bytes.fromhex(h))+(1,)
+ bs.inputs['Base Color'].default_value=col;m.diffuse_color=col
+ bs.inputs['Roughness'].default_value=.83
+ bs.inputs['Metallic'].default_value=0
+ if final:
+  noise=m.node_tree.nodes.new('ShaderNodeTexNoise');noise.inputs['Scale'].default_value=7
+  coord=m.node_tree.nodes.new('ShaderNodeTexCoord');bump=m.node_tree.nodes.new('ShaderNodeBump')
+  bump.inputs['Strength'].default_value=.22;bump.inputs['Distance'].default_value=.07
+  for a,b in [(coord.outputs['Object'],noise.inputs['Vector']),(noise.outputs['Fac'],bump.inputs['Height']),(bump.outputs['Normal'],bs.inputs['Normal'])]:m.node_tree.links.new(a,b)
+ return m
+def mesh(name,v,f,material,loc):
+ m=bpy.data.meshes.new(name);m.from_pydata(v,[],f);m.update()
+ b=bmesh.new();b.from_mesh(m);bmesh.ops.triangulate(b,faces=list(b.faces),quad_method='FIXED');bmesh.ops.recalc_face_normals(b,faces=list(b.faces));b.to_mesh(m);b.free()
+ m.materials.append(material)
+ o=bpy.data.objects.new(name,m);o.location=loc
+ zone=name.split('_')[0]
+ col=bpy.data.collections.get(zone)
+ if not col:col=bpy.data.collections.new(zone);scene.collection.children.link(col)
+ col.objects.link(o)
+ uv=m.uv_layers.new(name='Tile8')
+ for poly in m.polygons:
+  axis=max(range(3),key=lambda n:abs(poly.normal[n]))
+  for li in poly.loop_indices:
+   pt=m.vertices[m.loops[li].vertex_index].co
+   uv.data[li].uv=tuple(pt[j]/8 for j in range(3) if j!=axis)
+ return o
+grid={}
+for ix in range(4):
+ for iz in range(4):
+  x,z=ix*400-800,iz*400-800
+  v=[(i*8,-j*8,height(x+i*8,z+j*8)) for j in range(51) for i in range(51)]
+  f=[(a,a+51,a+52,a+1) for a in range(2550) if a%51!=50]
+  rim=list(range(50))+list(range(50,2550,51))+list(range(2600,2550,-1))+list(range(2550,0,-51))
+  v.extend((v[i][0],v[i][1],-24) for i in rim)
+  v.append((200,-200,-24))
+  for i,a in enumerate(rim):
+   k=(i+1)%200;f.extend([(a,rim[k],2601+k,2601+i),(2601+i,2601+k,2801)])
+  zone,color=[('Grove','448985'),('Forest','57854C'),('Ruins','BE7B49'),('Forest','739458')][iz] if ix<2 else [('Peaks','A1B7C5'),('Wilds','DCA750'),('Arena','AD624D'),('Arena','8F5243')][iz]
+  obj=mesh(f'{zone}_Terrain_Shelf_{ix}{iz}',v,f,mat(zone,color) if final else mat('Block','868E97'),(x,-z,0))
+  for pt in obj.data.vertices:
+   a,b,h=pt.co
+   if h>-24:grid[x+int(a),z-int(b)]=round(h)
+assert len(grid)==40401
+rows=['"'+bytes(grid[x,z]+16 for x in range(-800,801,8)).hex()+'",' for z in range(-800,801,8)]
+p=src/'Kingdom.luau'
+p.write_text('-- Sampled in Blender by tools/terrain.py. Retain the gameplay site index.\nlocal rows={\n'+'\n'.join(rows)+'\n}\nlocal K='+p.read_text().split('local K=',1)[1])
+if final:
+ sys.path.insert(0,str(root/"tools"))
+ from spires import observatories
+ observatories(mesh,mat,root)
+bpy.ops.wm.save_as_mainfile(filepath=str(root/'blender'/('Highlands.blend' if final else 'Blockout.blend')),compress=True)

@@ -7,7 +7,7 @@ local rng=Random.new(411)
 local player=game.Players.LocalPlayer
 local garden,dune=F.garden(false),F.garden(true)
 local oak,acacia=F.oak(false),F.oak(true)
-local cliff,mesa=F.ridge(false),F.ridge(true)
+-- Ridge silhouettes now come from the closed Blender relief tiles.
 local balloons={}
 local t=F.balloon("2082CC")
 for i=1,3 do
@@ -18,19 +18,6 @@ for i=1,3 do
    table.insert(balloons,{part=b,base=b.CFrame})
   end
  end
-end
-for i=1,48 do
- local angle=i*math.pi/24
- local x,z=math.cos(angle),math.sin(angle)
- local center=V(x,0,z)*895/math.max(math.abs(x),math.abs(z))
- local dry=A.region(center.X,center.Z)
- F.place((dry==5 or dry==6) and mesa or cliff,folder,center,V(145,135+rng:NextNumber(0,135),125),-angle+1.57)
-end
-local ridges={}
-for i,v in ipairs({{-48,-149,92},{49,-146,74},{136,89,63},{-159,90,64},{-526,524,121},{-206,498,86},{582,-81,119},{656,72,94},{394,173,96},{354,-74,68}}) do
- local h=A.sample(v[1],v[2])
- local ridge=F.place(i<5 and cliff or mesa,folder,V(v[1],h-3,v[2]),V(i<5 and 26 or 42,v[3],29),i*.07)
- if ridge then table.insert(ridges,ridge) end
 end
 -- Overgrowth follows the existing trunks. Their collision remains server-owned.
 local seen={}
@@ -84,14 +71,6 @@ game:GetService("RunService").Heartbeat:Connect(function()
   b.part.CFrame=b.base+V(math.sin(now*.035+i)*18,math.sin(now*.24+i)*3,math.cos(now*.04+i)*6)
  end
  local eye=workspace.CurrentCamera.CFrame.Position
- local target=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
- for _,rock in ridges do
-  local function fade(point)
-   local q=rock.CFrame:PointToObjectSpace(point)/(rock.Size*.5)
-   return math.clamp((1.15-math.max(math.abs(q.X),math.abs(q.Y),math.abs(q.Z)))*4,0,1)
-  end
-  rock.LocalTransparencyModifier=math.max(fade(eye),target and fade(target.Position) or 0)
- end
  local range=player:GetAttribute("ReducedFX") and 84 or 185
  for _,p in clusters do
   local target=(p.Position-eye).Magnitude<range and folder or nil

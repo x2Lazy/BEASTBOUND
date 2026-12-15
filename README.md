@@ -2,6 +2,10 @@
 
 A creature-taming adventure built in Roblox Studio. Explore Oakheart and six surrounding habitats, bond with wild beasts, develop their powers and challenge traveling rangers.
 
+## v0.412 · Field Notes preview
+
+Open the [development notebook](docs/index.md) for integration status. This branch tracks the preview alongside the feature PRs. Press **J** to see research progress, **P** for settings and **M** to plan travel. Discover new species to earn crowns and calming rations. These are automatic on difficult trials when enabled. The multiplayer world keeps running while menus are open.
+
 ## v0.411 · Oakheart Valley
 
 Follow the red roofs and bunting through Oakheart toward Blueveil Falls. Look for spotted mushrooms under the trees, striped balloons above the peaks and ochre spires beyond the river.
