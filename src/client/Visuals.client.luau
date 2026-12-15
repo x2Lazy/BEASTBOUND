@@ -4,6 +4,8 @@ local Tween=game:GetService("TweenService")
 local Debris=game:GetService("Debris")
 local world=workspace:WaitForChild("BeastboundRuntime")
 local choreograph=require(script.Parent.Choreography)
+local Veil=require(script.Parent.Veil)
+local colors=require(RS.BeastboundShared.Config).Colors
 local rigs={}
 local light=game.Players.LocalPlayer:GetAttribute("ReducedFX")==true
 local Carving=require(RS:WaitForChild("BeastboundShared"):WaitForChild("Carving"))
@@ -150,8 +152,10 @@ Run.RenderStepped:Connect(function(dt)
   end
   r.elapsed=(r.elapsed or 0)+dt
   if r.elapsed<(distance>205 and .22 or distance>96 and .12 or distance>52 and .065 or 0) then continue end
+  local riseAt=m:GetAttribute("RiseAt")
+  local arrival=riseAt and now-riseAt or 10
   local flying=(r.form=="dragon" or r.form=="bird" or r.form=="insect") and m:GetAttribute("Activity")~="Sleeping"
-  if not flying and not r.full and distance>(light and 42 or frameCost>.026 and 65 or 96) then
+  if arrival>=1.6 and not flying and not r.full and distance>(light and 42 or frameCost>.026 and 65 or 96) then
    -- A rigid silhouette at range avoids per-joint work and shadow invalidations.
    if r.lastFar~=target then
     local base=target*CFrame.new(0,-1.7*r.scale,0)
@@ -169,6 +173,15 @@ Run.RenderStepped:Connect(function(dt)
   local sc=r.scale;local base=r.cf*CFrame.new(0,-1.7*sc,0);local age=now-(m:GetAttribute("AttackAt") or -100);local strike,shift=0,0
   local elapsed=now-(m:GetAttribute("ReactAt") or -10)
   local reaction=m:GetAttribute("Reaction")
+  local color=colors[m:GetAttribute("Element")] or Color3.fromHex("B3C7FF")
+  if arrival<1.6 then
+   if not r.seal and arrival>=0 then r.seal=Veil.open(base.Position,sc,color) end
+   local t=math.clamp((arrival-.28)/.94,0,1)
+   local ease=t*t*(3-2*t)
+   base*=CFrame.new(0,(-8*(1-ease)+.19*math.sin(math.pi*t))*sc,0)*CFrame.Angles(.23*(1-ease),-.36*(1-ease),0)
+   gait=0
+  end
+  if r.seal then r.seal(arrival);if arrival>=1.6 then r.seal=nil end end
   local form=r.form
   local beat,amp=0,0
   if flying then
@@ -193,7 +206,12 @@ Run.RenderStepped:Connect(function(dt)
   if elapsed>=0 and elapsed<2 then
    if reaction=="Dodge" then
     local t=math.clamp(elapsed/.52,0,1)
-    base*=CFrame.new(0,math.sin(math.pi*t)*.9*sc,0)*CFrame.Angles(0,0,-.48*math.sin(math.pi*t))
+    local side=m:GetAttribute("DodgeSide") or 1
+    local leap=math.sin(math.pi*t)
+    local tuck=math.sin(2*math.pi*t)
+    local land=math.sin(math.pi*math.clamp((t-.72)/.28,0,1))
+    gait*=1-leap
+    base*=CFrame.new(side*tuck*.28*sc,(leap^2*1.14-.24*land)*sc,0)*CFrame.Angles(.19*tuck,.27*leap*side,-side*(.74*leap-.24*land))
    elseif reaction=="Guard" or reaction=="Counter" then
     local t=math.clamp(elapsed/(reaction=="Guard" and 1.85 or .59),0,1)
     local brace=math.sin(t*math.pi)^.44
@@ -205,6 +223,7 @@ Run.RenderStepped:Connect(function(dt)
   end
   local wind=m:GetAttribute("Windup") or .31
   local action=m:GetAttribute("MoveName")
+  Veil.motion(r,m,age,wind,action,elapsed,reaction,color)
   local charge,twist,rise=0,0,0
   if wind>0 and age>=0 and age<wind+.38 then
    local phase=math.min(1,age/wind)
@@ -227,7 +246,12 @@ Run.RenderStepped:Connect(function(dt)
      base+=delta.Unit*math.clamp(delta.Magnitude-3.3,0,7)*stride+Vector3.yAxis*math.sin(stride*math.pi)*.85
     end
    end
-   base*=CFrame.new(0,0,-shift*sc)
+   local sweep=action=="Fox" and -1 or 1
+   local follow=math.sin(math.pi*recovery)*(1-recovery)
+   local heavy=action=="Bear" or action=="Ultimate"
+   base*=CFrame.new(0,(-.16*charge+.14*follow)*sc,-shift*sc)
+    *CFrame.Angles((heavy and .36 or .17)*charge-.21*strike+.13*follow,
+    sweep*(.24*charge-.28*strike+.17*follow),sweep*(.12*charge-.16*strike))
   end
   local breath=math.sin(os.clock()*(m.Name=="Bear" and 1.6 or 2.4)+sc)
   local bob=(math.sin(r.phase*2)*.066*gait+breath*.038*(1-gait)+rise)*sc
@@ -364,6 +388,11 @@ local function effect(data)
  local pos,color,radius=data.position,data.color,data.size
  local element=data.element
  if element then flare(pos,color,math.clamp(radius,2,7),element) end
+ if not light then
+  local span=math.clamp(radius,2.4,9)
+  Veil.cut(CFrame.new(pos)*CFrame.Angles(.12,math.random()*6.28,.18),color,span,.28)
+  if radius>=5 then Veil.cut(CFrame.new(pos)*CFrame.Angles(-.28,3.14,-.2),color,span*1.2,.39) end
+ end
  local core=piece(Vector3.one*.45,CFrame.new(pos),color,Enum.PartType.Ball)
  core.Transparency=.32
  fade(core,.2,{Size=Vector3.one*math.min(radius,2.3)})
@@ -437,7 +466,10 @@ end
 RS:WaitForChild("BeastboundCommand").OnClientEvent:Connect(function(kind,data)
  if kind=="BondEnd" or kind=="Step" then
   local root=game.Players.LocalPlayer.Character and game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-  if root then bursts.emit(kind=="Step" and "Progress" or data=="Creature bonded!" and "Bond" or "Break",root.Position) end
+  if root then
+   local won=data=="Creature bonded!"
+   Veil.cut(root.CFrame*CFrame.Angles(0,0,.24),kind=="Step" and Color3.fromHex("74E9CD") or won and Color3.fromHex("FFD071") or Color3.fromHex("FA8D92"),won and 7 or 3,.41)
+   bursts.emit(kind=="Step" and "Progress" or data=="Creature bonded!" and "Bond" or "Break",root.Position) end
  elseif kind=="Surge" then
   if not data.source or not data.aim or not data.source.Parent or not data.aim.Parent then return end
   local origin=data.source.Position

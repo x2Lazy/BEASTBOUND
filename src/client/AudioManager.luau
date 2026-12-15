@@ -103,6 +103,10 @@ task.spawn(function()
 end)
 RS:WaitForChild("BeastboundCommand").OnClientEvent:Connect(function(kind,data)
  if kind=="State" then combatMusic(data.target)
+ elseif kind=="Arrival" then
+  play("Ice",.24,.64)
+  task.delay(.44,function() play("Chime",.22,.78) end)
+  task.delay(1.05+.17*data,function() play("Hit",.18,.67) end)
  elseif kind=="Effect" then
   local cam=workspace.CurrentCamera
   if not cam then return end

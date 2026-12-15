@@ -46,7 +46,19 @@ function service.emit(key,pos)
  cell.busy=now+.48
  cell.part.Position=pos
  local e=cell.emitter
- e.Color=ColorSequence.new(Color3.new(1,1,1),color)
+ -- Reset every property that varies across pooled bursts.
+ local bloom=key=="Nature" or key=="Bond"
+ local flare=key=="Fire"
+ e.Color=ColorSequence.new({
+  ColorSequenceKeypoint.new(0,Color3.new(1,1,1)),
+  ColorSequenceKeypoint.new(.28,color),
+  ColorSequenceKeypoint.new(1,flare and Color3.fromHex("EA3F67") or color:Lerp(Color3.fromHex("8942F6"),.35))
+ })
+ e.Lifetime=bloom and NumberRange.new(.28,.46) or key=="Lightning" and NumberRange.new(.11,.23) or NumberRange.new(.18,.4)
+ e.SpreadAngle=flare and Vector2.new(54,54) or Vector2.new(140,140)
+ e.Orientation=key=="Lightning" and Enum.ParticleOrientation.VelocityParallel or Enum.ParticleOrientation.FacingCamera
+ e.RotSpeed=bloom and NumberRange.new(-220,220) or NumberRange.new(0)
+ e.Drag=key=="Ice" and 4 or 2
  e.Acceleration=Vector3.yAxis*d[4]
  e.Speed=NumberRange.new(.55*d[3],d[3])
  e:Emit(light and math.ceil(d[2]*.3) or d[2])
