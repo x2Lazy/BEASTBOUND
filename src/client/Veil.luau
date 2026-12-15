@@ -10,6 +10,7 @@ local white=Color3.new(1,1,1)
 local folder=Instance.new("Folder",workspace)
 folder.Name="VeilEffects"
 local Veil={}
+local Fx=require(script.Parent.Resonance)
 local function anchor(cf,life)
  local p=Instance.new("Part")
  p.Name="Seal";p.Anchored=true;p.CanCollide=false;p.CanQuery=false;p.CanTouch=false
@@ -51,7 +52,9 @@ local function band(parent,count,r,color)
  end
  return f
 end
-function Veil.open(pos,sc,color)
+function Veil.open(pos,sc,color,element,rare)
+ local iris=rare and Color3.fromHex("FFD469") or color:Lerp(iris,.43)
+ local cyan=color:Lerp(white,.46)
  local small=player:GetAttribute("ReducedFX")
  local radius=math.clamp(3.5*sc,2.6,8)
  -- Non-queryable decorative disks sit above the road. Lift only the artwork
@@ -68,6 +71,7 @@ function Veil.open(pos,sc,color)
    end
   end
  end
+ Fx.arrive(pos+Vector3.yAxis*.12,sc,color,element,rare)
  local p=anchor(C(pos+Vector3.yAxis*.12),2)
  local ui=Instance.new("SurfaceGui")
  ui.Face=Enum.NormalId.Top;ui.CanvasSize=Vector2.one*512;ui.LightInfluence=0;ui.Brightness=1.8

@@ -4,6 +4,7 @@ local Tween=game:GetService("TweenService")
 local Debris=game:GetService("Debris")
 local world=workspace:WaitForChild("BeastboundRuntime")
 local choreograph=require(script.Parent.Choreography)
+local Resonance=require(script.Parent.Resonance)
 local Veil=require(script.Parent.Veil)
 local colors=require(RS.BeastboundShared.Config).Colors
 local rigs={}
@@ -175,10 +176,10 @@ Run.RenderStepped:Connect(function(dt)
   local reaction=m:GetAttribute("Reaction")
   local color=colors[m:GetAttribute("Element")] or Color3.fromHex("B3C7FF")
   if arrival<1.6 then
-   if not r.seal and arrival>=0 then r.seal=Veil.open(base.Position,sc,color) end
-   local t=math.clamp((arrival-.28)/.94,0,1)
+   if not r.seal and arrival>=0 then r.seal=Veil.open(base.Position,sc,color,m:GetAttribute("Element"),m:GetAttribute("Exalted")) end
+   local t=math.clamp((arrival-.21)/1.08,0,1)
    local ease=t*t*(3-2*t)
-   base*=CFrame.new(0,(-8*(1-ease)+.19*math.sin(math.pi*t))*sc,0)*CFrame.Angles(.23*(1-ease),-.36*(1-ease),0)
+   base*=CFrame.new(0,(-8*(1-ease)+.19*math.sin(math.pi*t))*sc,0)*CFrame.Angles(.23*(1-ease),-.72*(1-ease),0)
    gait=0
   end
   if r.seal then r.seal(arrival);if arrival>=1.6 then r.seal=nil end end
@@ -223,6 +224,8 @@ Run.RenderStepped:Connect(function(dt)
   end
   local wind=m:GetAttribute("Windup") or .31
   local action=m:GetAttribute("MoveName")
+  local accent=Resonance.cast(r,m,age,wind,action,color)
+  if accent then base*=accent end
   Veil.motion(r,m,age,wind,action,elapsed,reaction,color)
   local charge,twist,rise=0,0,0
   if wind>0 and age>=0 and age<wind+.38 then
@@ -263,6 +266,8 @@ Run.RenderStepped:Connect(function(dt)
   if pose then
    base*=CFrame.new(0,pose[1]*sc,0)*CFrame.Angles(0,0,pose[3]*.35)
   elseif activity=="Sleeping" then base*=CFrame.new(0,-.62*sc,0)*CFrame.Angles(0,0,.14) end
+  local land=math.sin(math.pi*math.clamp((arrival-1.23)/.34,0,1))
+  bob-=land*.31*sc
   local chest=CFrame.new(0,bob,recoil*.24*sc)*CFrame.Angles(rise*.3,twist,.035*math.cos(r.phase)*gait)
   if not r.fullGroups and not r.proxyGroups then r.proxyGroups=indexRig(r.parts) end
   for g,group in r.fullGroups or r.proxyGroups do

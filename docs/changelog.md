@@ -67,3 +67,15 @@ The lead and ordered allies now survive a rejoin. Press T to summon them again. 
 Summon placement uses the camera heading, checks nearby walls and spaces the entrance circles apart. The artwork clears the raised plaza in Oakheart. In two Studio sessions using an isolated serialized profile, the same lead and four ally seeds returned in order after a lead swap. Two Wolves were distinct. Five summons and zero leftover effect parts were verified. No live store was used. Review crowding during regrouping and missing terrain near the stalls seen in the last capture before publishing.
 
 Vault references include Cookbook - Data and Saving and Session Locking and Profile Libraries.
+
+## v0.413 preview · Convergence
+
+- Added a grass foundation under central Oakheart and adjusted market props and trees. Formation spacing accounts for creature size. Long serpents turn toward the summoner during their entrance.
+- Tap the formation header or press Y for Wedge, Circle, Spread and Assault. The profile remembers this choice. Circle helps protect the player near the lead. Assault responds to incoming attacks and shortens the assist interval.
+- The party panel shows each ally's HP and role. Allies can ward or heal the weakest creature, expose an opponent or strike. Different elements hitting the same enemy within 2.4 seconds can trigger one of six links. A link adds 12 resonance and has a 3.5-second cooldown. Exhausted allies sit out until recall.
+- Hostile wildlife can target players, leads and allies. Move outside the warning circle for player attacks. Lead reactions use Z, C or V. Use X to retreat with allies. Gentle wildlife retains its passive approach behavior.
+- Species use seven shared attack families with individual names, colors, timing and reach. Added elemental summon bursts, rare and evolved halos, trails, fractures, follow-up impacts and audio cues from the existing sound bank.
+
+Studio checks used a temporary in-memory profile. The tests covered 180 move definitions, six elemental pairings, 60 formation slots, invalid targets, all seven cast families, reduced effects and cleanup. Single-player combat demonstrated damage to an unaccompanied player, a lead and allies, Plasma and Storm roots, contextual warnings and formation persistence in the serialized test profile. An existing asset type warning for 203785492 remains. Mobile, multiplayer, long-session performance, full world inspection and individual visual review of every species remain open. No live data or publication.
+
+Vault references include Replicating VFX - Server Validates, Clients Render and Genre Playbook - Zombie and Wave Survival Co-op.
