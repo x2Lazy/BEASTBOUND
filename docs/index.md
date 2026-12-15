@@ -8,3 +8,4 @@ Open [change history](changelog.md) to resume. The current preview is not a publ
 - [Audio cues](audio_manifest.json) — generation plan and private rights record
 - [[perf_baseline]] and [[performance]] — comparable samples and gaps
 - [[changelog]] — exact file ownership and manual retest routes
+- [[expanse]] — latest world, wildlife, controls, tests and release gaps

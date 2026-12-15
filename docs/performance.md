@@ -25,3 +25,7 @@ Median intervals were already close to a 60 Hz refresh. Earlier samples containe
 
 ## Separate MicroProfiler capture
 The scheduled runs found the live MicroProfiler inactive. An additional desktop trial explicitly activated it after Continue. The summon input and overlapping bursts were exercised and live frame data read via LibMP. Nine frames were available. CPU interval median 15.346 ms, P95 and maximum 33.666 ms. The small sample is diagnostic only. Capture was stopped, camera verified Custom, play stopped, simulator reset and the test profile removed. Rojo rebuilt successfully. All 55 source hashes matched Studio Edit and none contained the temporary profile flag.
+
+## Expanse field sample
+
+A four-second Studio sample at Starfall, 1511 × 803, recorded 192 frames, 47.83 FPS, 19.10 ms median frame, 33.07 ms p95 and 91.18 ms maximum. There were 10,289 parts and 422 meshes in the client view of the workspace. The lake scenery folder contained 146 local items. Window focus was unverified. This sample does not certify 60 FPS or isolate the effect of the larger terrain. Repeat with foreground focus, production data, two clients and physical mobile hardware. Studio reported an asset-type mismatch for ID 203785492. No direct reference to that ID was found in project scripts.

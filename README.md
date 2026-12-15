@@ -1,8 +1,10 @@
 # BEASTBOUND
 
-A creature-taming adventure built in Roblox Studio. Explore Oakheart and six surrounding habitats, bond with wild beasts, develop their powers and challenge traveling rangers.
+A creature-taming adventure built in Roblox Studio. Explore Oakheart and 18 surrounding habitats, bond with wild beasts, develop their powers and challenge traveling rangers.
 
-## v0.412 · Field Notes preview
+## v0.412 · The Expanse preview
+
+[Explore the 12 lakes](docs/expanse.md) · [Blender world](blender/Wilds.blend) · [120 new creatures](art/Frontier.blend)
 
 Open the [development notebook](docs/index.md) for integration status. This branch tracks the preview alongside the feature PRs. Press **J** to see research progress, **P** for settings and **M** to plan travel. Discover new species to earn crowns and calming rations. These are automatic on difficult trials when enabled. The multiplayer world keeps running while menus are open.
 
@@ -82,4 +84,4 @@ Find a level 1–3 animal near Oakheart. Dismiss your companion, stand within 12
 ## Development notes
 
 - [Field systems and testing](DEVELOPMENT.md) covers the v0.408 update and earlier changes, code layout and remaining checks.
-- [Bestiary](src/shared/Bestiary.luau) defines all 60 species. [Atlas](src/shared/Atlas.luau) defines regional boundaries, waystones and sound references.
+- [Bestiary](src/shared/Bestiary.luau) defines all 180 species. [Atlas](src/shared/Atlas.luau) defines regional boundaries, waystones and sound references.

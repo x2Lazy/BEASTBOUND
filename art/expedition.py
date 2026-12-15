@@ -7,9 +7,11 @@ from collections import defaultdict
 here=Path(__file__).resolve().parent
 shared=here.parent/'src/shared'
 catalog=[line.split() for line in (shared/'Bestiary.luau').read_text().split('local catalog=[[')[1].split(']]')[0].strip().splitlines()]
+outer='frontier' in sys.argv
+catalog=catalog[60:] if outer else catalog[:60]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene=bpy.context.scene
-scene.name='Creatures | 60'
+scene.name='Expanse | 120' if outer else 'Creatures | 60'
 materials={}
 def material(h):
  if h not in materials:
@@ -48,6 +50,8 @@ def assembly(name,palette,origin,scale,collection):
 def collection(name):
  col=bpy.data.collections.new(name);scene.collection.children.link(col);return col
 groups=[collection(s) for s in ['01 Timberwood','02 Whispering','03 Stonepeak','04 Ruins','05 Wildlands','06 Arena']]
+if outer:
+ groups=[collection('Lake %02d'%(i+1)) for i in range(12)]
 models={};records={};roots={}
 def rounded(x,y,z,w,h,d,c,g='body',cut=.16):
  # Three overlapping rectangular sections create stepped edges on every axis.
@@ -84,12 +88,41 @@ clips={
 for name,lift,tilt,roll,jaw in [('Bite',.1,18,0,32),('Wolf',.46,12,7,30),('Bear',.61,21,-7,23),('Fox',.31,-6,26,13),('Cast',.39,-17,0,20),('Ultimate',.8,-15,15,32)]:
  clips[name]=[(0,0,0,0,0),(-.15,-13,-roll*.5,jaw*.3,-7),(lift,-19,-roll,jaw,16),(lift*.5,tilt,roll,4,23),(-.11,8,roll*.3,1,-8),(0,0,0,0,0)]
 
+if outer:traits=[(87+i*13%27,90+i*17%24,92+i*7%29,2+i%5) for i in range(120)]
+def aquatic(i,f):
+ ray=f=='ray'
+ snake=f=='serpent'
+ h=.62 if ray else 1.21
+ rounded(0,1.8,-.9,1.52,h,2.2,0,'head')
+ box(0,1.8-h*.47,-1.44,1.12,.22,1.33,3,'jaw',rx=-5)
+ for side in (-1,1):
+  box(.74*side,1.9,-1.39,.12,.29,.32,4,'eyes')
+  box(.81*side,1.93,-1.45,.06,.16,.13,6,'eyes')
+  for k in range(3):box(.74*side,1.76,-.92+k*.22,.1,h*.52,.09,2,'head',rx=16)
+  for k in range(5 if ray else 2):
+   box(side*(1.05+k*.5),1.79+k*.11,k*.23,.73,.18, (2.55 if ray else 1.35)-k*.38,6 if k==1 else 0,'wing'+str(side),rz=side*12)
+  if snake:
+   box(.48*side,2.62,-.66,.24,1.38,.28,7,'head',rx=31,rz=-side*18)
+  if f=='shark':
+   for k in range(4):box(side*.56,1.37,-1.83+k*.25,.09,.26,.11,5,'head',rx=-16)
+ count=16+i//20 if snake else 5
+ for k in range(count):
+  z=.13+k*(.78 if snake else .51)
+  r=1-k*.79/count
+  g='coil'+str(k+1)
+  box(0,1.8,z,1.39*r,h*r,1.15 if snake else .83,1 if k%4==2 else 0,g)
+  box(0,1.8-h*r*.47,z,r,.13,.88 if snake else .62,3,g)
+  if snake or k==1:box(0,1.8+h*r*.6,z,.16,r*(1.46 if f=='shark' else .64),.38,6,g,rx=27)
+ for side in (-1,1):box(0,1.8+side*.39,z+.47,.19,1.25,.55,6,g,rx=side*38)
 def creature(i,n,f,color,k):
  rng=random.Random(i+409)
  color={'Sabertooth':'ED9635','Lynx':'E4E4F0','Emberdrake':'803631','Snowshoe':'FFF4F5','Jadehorn':'D8FFF2','Wyvern':'3259B5','Thunderbird':'286FC1','Rhino':'86798F','Moonhare':'E7C9FF','Orchidcat':'D16691'}.get(n,color)
  gem=['64E6FA','F86B95','FFD14F','85FBC8','FF6D39','A4C0FF'][i%6]
  gem={'Sabertooth':'FFBB34','Lynx':'41DDF8','Snowshoe':'EF4383','Jadehorn':'F7B43E','Thunderbird':'CC45FC','Emberdrake':'FF6325'}.get(n,gem)
  palette=[color,mix(color,'1F132C',.34),mix(color,'FFF4DA',.27),mix(color,'FFF6E6',.87),'221C2C','FFFAE6',gem,'F2AA37','AF4256',mix(color,'17122A',.65),'77C456','37BDE3']
+ if f in ('serpent','koi','shark','ray'):
+  aquatic(i,f)
+  return palette
  if n=='Lynx':palette[1]='656780'
  bird=f=='bird';bug=f=='insect';drake=f=='dragon';shell=f=='turtle';lizard=f=='lizard'
  hoof=f in ('bison','deer','goat','pig');tiny=f=='rabbit'
@@ -247,17 +280,17 @@ for i,(n,f,c,size,temper,style,k) in enumerate(catalog):
  palette=creature(i,n,f,c,k)
  sx,sy,sz,count=traits[i]
  parts=[(g,c,round(x*sx/100,3),round(y*sy/100,3),round(z*sz/100,3),round(w*sx/100,3),round(h*sy/100,3),round(d*sz/100,3),*angles) for g,c,x,y,z,w,h,d,*angles in parts]
- roots[n]=assembly(n,palette,((i%10)*12,(i//10)*14,0),float(size)/100,groups[i//10])
+ roots[n]=assembly(n,palette,((i%10)*(22 if outer else 12),(i//10)*(52 if outer else 14),0),float(size)/100,groups[i//10])
  ids=[records.setdefault(p,len(records)+1) for p in parts]
  models[n]=(palette,ids)
-scene['edition']='BEASTBOUND 0.410'
+scene['edition']='BEASTBOUND 0.412' if outer else 'BEASTBOUND 0.410'
 def lua(v):
  if isinstance(v,(tuple,list)):return '{'+','.join(map(lua,v))+'}'
  return json.dumps(v)
 out=['-- Blender motion groups, palette slots and cuboid transforms. See art/expedition.py.','return {parts={']
 for record in records:out.append(lua(record)+',')
 out+=['},species={']+[n+'='+lua(v)+',' for n,v in models.items()]+['}}']
-(shared/'Voxels.luau').write_text('\n'.join(out)+'\n')
+(shared/('FrontierParts.luau' if outer else 'Voxels.luau')).write_text('\n'.join(out)+'\n')
 print('Creature library',len(models),len(records),min(len(m[1]) for m in models.values()),max(len(m[1]) for m in models.values()))
 scene.render.fps=24
 tracks={}
@@ -276,16 +309,21 @@ for clip,keys in clips.items():
     pivot=Vector((0,1.35,2.5)) if group in ('head','jaw','eyes','ears') else Vector((0,0,1.7))
     obj.rotation_euler=(-radians(angle),radians(roll),0)
     obj.location=pivot-obj.rotation_euler.to_matrix()@pivot+Vector((0,0,lift))
+    if outer and group.startswith('coil'):
+     k=int(group[4:])
+     obj.location.x+=.115*k*sin(2*pi*j/(len(keys)-1)-k*.52)
+    if outer and group.startswith('wing'):
+     obj.rotation_euler.y+=int(group[4:])*.45*sin(2*pi*j/(len(keys)-1))
     for prop in ['location','rotation_euler']:obj.keyframe_insert(data_path=prop,frame=frame)
  tracks[clip]=[]
  for t in range(0,4*(len(keys)-1)+1,2):
   scene.frame_set(start+t)
-  def child(g):return next(o for o in roots['Wolf'].children if o.name.endswith(' · '+g))
+  def child(g):return next(o for o in roots[catalog[7][0] if outer else 'Wolf'].children if o.name.endswith(' · '+g))
   body=child('body');head=child('head')
   def pitch(o):return -math.degrees(o.rotation_euler.x)
   tracks[clip].append([round(x,4) for x in (body.location.z+1.7*(cos(body.rotation_euler.y)-1),pitch(head),math.degrees(body.rotation_euler.y),pitch(child('jaw'))-pitch(head),pitch(child('-1:-1')))])
  start+=len(keys)*4
 scene.frame_end=start-4;scene.frame_set(1)
-(shared/'Motion.luau').write_text('return {\n'+''.join(k+'='+lua(v)+',\n' for k,v in tracks.items())+'}\n')
+if not outer:(shared/'Motion.luau').write_text('return {\n'+''.join(k+'='+lua(v)+',\n' for k,v in tracks.items())+'}\n')
 
-bpy.ops.wm.save_as_mainfile(filepath=str(here/'Wildlife.blend'),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=str(here/('Frontier.blend' if outer else 'Wildlife.blend')),compress=True)

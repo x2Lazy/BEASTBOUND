@@ -36,6 +36,20 @@ function Rig.new(species,accent,seed,g)
  local function add(n,s,x,y,z,c,group,rx,ry,rz,mat)
   local cf=CFrame.new(Vector3.new(x,y,z)*scale)*CFrame.Angles(math.rad(rx or 0),math.rad(ry or 0),math.rad(rz or 0));local p=piece(m,n,Vector3.new(table.unpack(s))*scale,cf,c,mat);if rounded[n] then p.Shape=Enum.PartType.Ball end;p:SetAttribute("Rest",cf);p:SetAttribute("Group",group or "body");table.insert(parts,{p=p,cf=cf,g=group});return p
  end
+ if d.medium=="Water" then
+  add("Head",{1.5,1.1,2.1},0,1.8,-.9,base,"head")
+  local n=f=="serpent" and 16 or 5
+  for j=1,n do
+   local t=1-.74*j/n
+   add("Scale",{1.4*t,1.2*t,1.14},0,1.8,(j-1)*(n==16 and .78 or .51),j%3==0 and light or base,"coil"..j)
+  end
+  for _,s in {-1,1} do
+   add("Eye",{.18,.24,.25},s*.72,1.94,-1.42,dark,"eyes")
+   add("Fin",{f=="ray" and 2.6 or .94,.16,1.3},s*(f=="ray" and 1.92 or 1),1.8,0,light,"wing"..s,0,0,s*12)
+  end
+  m:SetAttribute("CreatureRig",true);m:SetAttribute("Scale",scale)
+  return {model=m,root=root,parts=parts,scale=scale,position=Vector3.zero,yaw=0,phase=0}
+ end
  local bird=f=="bird"
  local bug=f=="insect"
  local shell=f=="turtle"
@@ -120,6 +134,7 @@ function Rig.new(species,accent,seed,g)
 end
 function Rig.pose(r,position,yaw,moving,attack,dt)
  local first=not r.initialized;r.initialized=true;r.position=position;r.yaw=yaw
+ if r.role=="Water" then position-=Vector3.yAxis*(1.7*r.scale-.24) end
  r.root.CFrame=CFrame.new(position)*CFrame.Angles(0,yaw,0)*CFrame.new(0,1.7*r.scale,0)
  if first then local base=CFrame.new(position)*CFrame.Angles(0,yaw,0);for _,v in ipairs(r.parts) do v.p.CFrame=base*v.cf end end
  r.model:SetAttribute("Moving",moving)

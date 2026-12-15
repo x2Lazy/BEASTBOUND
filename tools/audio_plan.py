@@ -36,7 +36,7 @@ for name,kind in [('Bolt','electric air snap'),('Mend','green wood resonance'),(
  add('SFX','ability '+name,kind+' contour with polished stone tap, bright and decisive, fast release',.82,name+' cast',2)
 for element,source in [('fire','hot resin crackle'),('ice','pitched ice splinters'),('lightning','sharp arc and bass release'),('nature','twisting vines'),('light','crystal resonance'),('dark','damped sub pulse'),('poison','soft bubbling liquid')]:add('SFX','element '+element,source+' with snappy impact and short tail, medium force',.7,element+' contact',3)
 animals=(src/'Bestiary.luau').read_text().split('catalog=[[')[1].split(']]')[0].strip().splitlines()
-assert len(animals)==60
+assert len(animals)==180
 for line in animals:
  species,body,coat,size,temper,family,feature=line.split()
  for ev,gesture in {'idle':'quiet paired breaths','alert':'sharp rising call','attack':'forceful exhale and forward rush','hurt':'short startled chirp, gentle','death':'falling exhale dissolving into air','tame':'soft friendly answered trill'}.items():

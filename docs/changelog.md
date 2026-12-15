@@ -20,3 +20,7 @@ Status is internal review. Do not publish, migrate live data or tag this build u
 
 ## Dependencies
 The server gameplay draft is independent of the terrain. The audio draft uses the new controls from UI. Review the five feature PRs separately and compare against the integrated branch. Do not deploy the integration branch until the same file tree has passed review. See [performance](performance.md) for measured values and missing coverage.
+
+## Phase 8 · The Expanse
+
+[Feature and validation notes](expanse.md) cover the fivefold terrain footprint, 120 additional species, 12 lake waystones, proximity loading, field guide, atlas, new research milestones and remaining gates. The original milestone inventory above describes the prior build.

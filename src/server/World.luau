@@ -6,8 +6,8 @@ function W.build(origin,parent)
  local rng=Random.new(9123)
  local function p(name,size,pos,color,material,shape) local a=Instance.new(shape or "Part");a.Name=name;a.Size=size;a.Position=origin+pos;a.Anchored=true;a.Color=color;a.Material=material or Enum.Material.Grass;a.Parent=parent;return a end
  local grass=Color3.fromRGB(91,145,65);local stone=Color3.fromRGB(113,122,125);local wood=Color3.fromRGB(91,64,43)
- for _,z in ipairs({-780,780}) do p("Border ridge",Vector3.new(1600,38,40),Vector3.new(0,18,z),stone,Enum.Material.Slate) end
- for _,x in ipairs({-780,780}) do p("Border ridge",Vector3.new(40,38,1600),Vector3.new(x,18,0),stone,Enum.Material.Slate) end
+ for _,z in ipairs({-1990,1990}) do p("Border ridge",Vector3.new(3200,150,20),Vector3.new(0,125,z),stone,Enum.Material.Slate) end
+ for _,x in ipairs({-1590,1590}) do p("Border ridge",Vector3.new(20,150,4000),Vector3.new(x,125,0),stone,Enum.Material.Slate) end
  for _,axis in ipairs({true,false}) do p("Kingdom road",axis and Vector3.new(310,.2,18) or Vector3.new(18,.2,310),Vector3.new(0,-.9,0),Color3.fromRGB(166,143,100),Enum.Material.Ground) end
  for _,x in ipairs({-32,32}) do for _,z in ipairs({-32,32}) do
  local function room(tag,w,h,d,dx,dy,dz,color,material)
