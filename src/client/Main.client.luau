@@ -2,23 +2,24 @@ local P=game:GetService('Players').LocalPlayer
 local RS=game:GetService('ReplicatedStorage');local Run=game:GetService('RunService');local Input=game:GetService('UserInputService')
 local remote=RS:WaitForChild('BeastboundCommand');local shared=RS:WaitForChild('BeastboundShared');local C=require(shared.Config);local Rig=require(shared.PreviewRig)
 local F=require(shared:WaitForChild("Filigree"))
+local Art=require(script.Parent.Artwork)
 local gui=Instance.new('ScreenGui');gui.Name='BeastboundHUD';gui.ResetOnSpawn=false;gui.Parent=P:WaitForChild('PlayerGui')
 local Sky=require(script.Parent.Skytrail)
 Sky.start(gui,remote)
 local state,bond,selected,chosen,slot=nil,nil,nil,nil,1
 local function send(a,b) remote:FireServer(a,b) end
-local function style(o,color) o.BackgroundColor3=color or Color3.fromHex("204685");local c=Instance.new('UICorner');c.CornerRadius=UDim.new(0,9);c.Parent=o;local st=Instance.new('UIStroke');st.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;st.Color=Color3.fromRGB(12,18,29);st.Thickness=1;st.Color=Color3.fromRGB(73,99,120);st.Parent=o
+local function style(o,color) o.BackgroundColor3=color or Color3.fromHex("18444E");local c=Instance.new('UICorner');c.CornerRadius=UDim.new(0,13);c.Parent=o;local st=Instance.new('UIStroke');st.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;st.Color=Color3.fromRGB(12,18,29);st.Thickness=1;st.Color=Color3.fromRGB(73,99,120);st.Parent=o
  F.bevel(o,st)
 end
 local function frame(parent,size,pos,color) local f=Instance.new('Frame');f.Size=size;f.Position=pos;style(f,color);f.Parent=parent;return f end
 local function label(parent,t,size,pos) local l=Instance.new('TextLabel');l.Size=size;l.Position=pos;l.BackgroundTransparency=1;l.Text=t;l.TextColor3=Color3.new(1,1,1);l.Font=Enum.Font.GothamBold;l.TextScaled=true;l.TextWrapped=true;l.Parent=parent;return l end
-local function button(parent,t,size,pos,fn,color) local b=Instance.new('TextButton');b.Size=size;b.Position=pos;b.Text=t;b.TextColor3=Color3.new(1,1,1);b.Font=Enum.Font.GothamBlack;b.TextStrokeColor3=Color3.fromHex('102048');b.TextStrokeTransparency=.34;b.TextScaled=true;b.TextWrapped=true;Instance.new('UITextSizeConstraint',b).MaxTextSize=18;style(b,color or Color3.fromHex("177ADD"));b.Parent=parent;b.Activated:Connect(fn);return b end
+local function button(parent,t,size,pos,fn,color) local b=Instance.new('TextButton');b.Size=size;b.Position=pos;b.Text=t;b.TextColor3=Color3.new(1,1,1);b.Font=Enum.Font.GothamBlack;b.TextStrokeColor3=Color3.fromHex('08262E');b.TextStrokeTransparency=.87;b.TextScaled=true;b.TextWrapped=true;Instance.new('UITextSizeConstraint',b).MaxTextSize=15;style(b,color or Color3.fromHex("1E6167"));b.Parent=parent;b.Activated:Connect(fn);return b end
 local function active() return state and state.creatures[state.active] end
 local function slots() local g=active();return g and (g.slots or {'Bolt','Burst','Mend','Rush'}) or {} end
 -- Companion HUD. Keep every displayed stat tied to the latest server snapshot.
-local ink=Color3.fromHex("10234C")
-local gold=Color3.fromHex("FFDF55")
-local frost=Color3.fromHex("C3ECFF")
+local ink=Color3.fromHex("0D2932")
+local gold=Color3.fromHex("FFD275")
+local frost=Color3.fromHex("B3D7D6")
 local hud=frame(gui,UDim2.fromOffset(316,174),UDim2.fromOffset(14,12),ink)
 F.trim(hud)
 hud.Name='Companion'
@@ -27,9 +28,9 @@ local function edge(o,color)
  stroke.Thickness=1
  stroke.Color=color
 end
-local card=Color3.fromHex("204685")
-local sea=Color3.fromHex("5AFFB4")
-local rim=Color3.fromHex("4786EB")
+local card=Color3.fromHex("18444E")
+local sea=Color3.fromHex("67EAC3")
+local rim=Color3.fromHex("46828A")
 hud.BackgroundColor3=card
 edge(hud,rim)
 local function caption(parent,t,x,y,w,h,size,color)
@@ -55,12 +56,14 @@ local function meter(name,y,color)
  local fill=Instance.new('Frame',rail);fill.BorderSizePixel=0;fill.BackgroundColor3=color
  Instance.new('UICorner',fill)
  F.wash(fill)
- for i=1,9 do F.line(rail,UDim2.fromScale(i/10,.5),UDim2.fromOffset(2,6),ink,.3) end
- local key=caption(hud,name,18,y,126,13,10,frost)
+ for i=1,3 do F.line(rail,UDim2.fromScale(i/4,.5),UDim2.fromOffset(2,6),ink,.4) end
+ local key=caption(hud,name,38,y,126,13,10,frost)
+ local icon=Art.add(hud,name=="VITALITY" and "Heart" or name=="ENERGY" and "Bolt" or "Ice",UDim2.fromOffset(16,y-3),UDim2.fromOffset(17,17))
  local value=caption(hud,'',142,y,156,13,11,color)
  value.TextXAlignment=Enum.TextXAlignment.Right
  local last,tween
  return function(show,current,maximum)
+  if icon then icon.Visible=show end
   rail.Visible=show;key.Visible=show;value.Visible=show
   if not show then return end
   local ratio=math.clamp(current/math.max(1,maximum),0,1)
@@ -164,6 +167,8 @@ local aliases={area='Burst',dash='Rush',heal='Mend',energy='Bolt',haste='Rush',
  reflect='shield',cleanse='Burst',drain='bleed'}
 local function drawIcon(parent,kind,color)
  parent:ClearAllChildren()
+ local art=({Bolt="Bolt",Rush="Rush",Mend="Heart",Burst="Ice",heal="Leaf",dash="Rush",haste="Bolt",energy="Bolt",cleanse="Leaf"})[kind]
+ if art and Art.add(parent,art,UDim2.fromScale(-.12,-.12),UDim2.fromScale(1.24,1.24)) then return end
  for _,path in ipairs(paths[aliases[kind] or kind] or paths.strike) do
   for j=1,#path-2,2 do
    local start=Vector2.new(path[j],path[j+1])
@@ -248,7 +253,7 @@ local function updateSlots(now)
    local color=ready and gold or status=='Cooling' and gold or frost
    item.status.TextColor3=ready and Color3.new(1,1,1) or color
    item.status.Text=ready and (a.cost..' energy') or status
-   item.box.BackgroundColor3=ready and Color3.fromHex(({"1756B3","97314D","086757","6E36B5"})[i]) or ink
+   item.box.BackgroundColor3=ready and Color3.fromHex(({"215C7B","983E41","15674F","624788"})[i]) or ink
    edge(item.box,ready and accent or ink:Lerp(color,.36))
    item.fill.BackgroundColor3=color
    item.fill.Visible=ready or status=='Cooling'
@@ -273,10 +278,10 @@ F.trim(panel);F.trim(bar,sea);F.trim(reactions,sea)
 local panelScale=Instance.new('UIScale',panel)
 local content=Instance.new('Frame');content.BackgroundTransparency=1;content.Size=UDim2.new(1,-20,1,-60);content.Position=UDim2.fromOffset(10,50);content.Parent=panel
 local mode='Inventory';local rebuild
-local journalTab=button(panel,'CREATURES',UDim2.new(.26,-10,0,36),UDim2.fromOffset(8,7),function() mode='Inventory';rebuild() end)
-local treeTab=button(panel,'POWER TREE',UDim2.new(.26,-10,0,36),UDim2.new(.26,6,0,7),function() mode='Tree';rebuild() end)
+local journalTab=button(panel,'Creatures',UDim2.new(.26,-10,0,36),UDim2.fromOffset(8,7),function() mode='Inventory';rebuild() end)
+local treeTab=button(panel,'Power tree',UDim2.new(.26,-10,0,36),UDim2.new(.26,6,0,7),function() mode='Tree';rebuild() end)
 button(panel,'Close',UDim2.new(.23,-8,0,36),UDim2.new(.77,0,0,7),function() panel.Visible=false end)
-local guideTab=button(panel,'J   FIELD GUIDE',UDim2.new(.25,-10,0,36),UDim2.new(.52,4,0,7),function() mode='Guide';rebuild() end)
+local guideTab=button(panel,'Field guide',UDim2.new(.25,-10,0,36),UDim2.new(.52,4,0,7),function() mode='Guide';rebuild() end)
 local branches={'Offense','Defense','Mobility','Elemental','Utility','Evolution'}
 local colors={Color3.fromRGB(184,65,57),Color3.fromRGB(55,112,185),Color3.fromRGB(174,133,43),Color3.fromRGB(135,74,190),Color3.fromRGB(46,142,92),Color3.fromRGB(193,99,45)}
 local inspected,preview,roster
@@ -414,7 +419,7 @@ local effects={
   bleed="Bleed over 4s",dash="Strike and gain speed",hybrid="Combine both elements",strike="Direct damage"
  }
 local function constellation(g)
- local view=frame(content,UDim2.new(.72,0,1,-45),UDim2.fromOffset(0,43),Color3.fromRGB(8,17,30))
+ local view=frame(content,UDim2.new(.72,0,1,-45),UDim2.fromOffset(0,43),Color3.fromRGB(8,29,37))
  view.Name='Constellation'
  view.ClipsDescendants=true
  view.Active=true
@@ -572,16 +577,26 @@ local function guide()
  button(content,'‹',UDim2.fromScale(.066,.1),UDim2.fromScale(.01,.01),function() flip(-1) end)
  button(content,'›',UDim2.fromScale(.066,.1),UDim2.fromScale(.47,.01),function() flip(1) end)
  field(content,Atlas.zones[region].name,.08,.01,.38,.1,gold,21)
- field(content,string.format('%02d / 60   BONDED',total),.57,.01,.42,.1,frost,16)
+ Art.add(content,"Journal",UDim2.fromScale(.585,.008),UDim2.fromScale(.057,.085))
+ field(content,string.format('%02d / 60   BONDED',total),.65,.008,.33,.078,frost,16)
+ for i=1,6 do
+  local count=0
+  for k=1,10 do if owned[B.list[(i-1)*10+k].name] then count+=1 end end
+  local track=frame(content,UDim2.fromScale(.052,.009),UDim2.fromScale(.636+(i-1)*.057,.089),i==region-1 and frost or card)
+  if count>0 then frame(track,UDim2.fromScale(count/10,1),UDim2.fromScale(0,0),gold) end
+ end
  for i=1,10 do
   local id=(region-2)*10+i
   local def=B.list[id]
   local x,y=.01+(i-1)%2*.267,.15+math.floor((i-1)/2)*.133
-  local tile=button(content,'',UDim2.fromScale(.253,.116),UDim2.fromScale(x,y),function() index=id;rebuild() end,index==id and Color3.fromHex("027FC9") or card:Lerp(def.coat,.22))
-  F.line(tile,UDim2.fromScale(.062,.5),UDim2.fromOffset(8,8),owned[def.name] and gold or def.coat,0,45)
+  local tile=button(content,'',UDim2.fromScale(.253,.116),UDim2.fromScale(x,y),function() index=id;rebuild() end,index==id and Color3.fromHex("167C77") or card:Lerp(def.coat,.22))
+  local mark=owned[def.name] and "Crown" or ({"Leaf","Rush","Ice","Bolt"})[def.temper+1]
+  if not Art.add(tile,mark,UDim2.fromScale(.027,.14),UDim2.fromScale(.18,.72)) then
+   F.line(tile,UDim2.fromScale(.1,.5),UDim2.fromOffset(8,8),owned[def.name] and gold or def.coat,0,45)
+  end
   edge(tile,index==id and gold or def.coat)
-  field(tile,string.format('%02d   %s',id,def.name),.02,.04,.96,.54,owned[def.name] and gold or Color3.new(1,1,1),16)
-  field(tile,owned[def.name] and 'BONDED' or B.disposition(def),.05,.59,.9,.31,frost,12)
+  field(tile,string.format('%02d   %s',id,def.name),.21,.04,.76,.54,owned[def.name] and gold or Color3.new(1,1,1),16)
+  field(tile,owned[def.name] and 'BONDED' or B.disposition(def),.21,.59,.76,.31,frost,12)
  end
  local def=B.list[index]
  local stand=frame(content,UDim2.fromScale(.432,.425),UDim2.fromScale(.559,.12),ink:Lerp(def.coat,.21))
@@ -617,9 +632,9 @@ local function guide()
  end
 end
 rebuild=function()
- guideTab.BackgroundColor3=mode=='Guide' and Color3.fromRGB(28,148,221) or ink
- journalTab.BackgroundColor3=mode=='Inventory' and Color3.fromRGB(28,148,221) or ink
- treeTab.BackgroundColor3=mode=='Tree' and Color3.fromRGB(28,148,221) or ink
+ guideTab.BackgroundColor3=mode=='Guide' and Color3.fromRGB(22,131,120) or ink
+ journalTab.BackgroundColor3=mode=='Inventory' and Color3.fromRGB(22,131,120) or ink
+ treeTab.BackgroundColor3=mode=='Tree' and Color3.fromRGB(22,131,120) or ink
  preview=nil
  if roster then rosterY=roster.CanvasPosition.Y;roster=nil end
 
@@ -677,15 +692,25 @@ rebuild=function()
 end
 local function toggle(m) if gui:GetAttribute('Talking') or gui:GetAttribute('MapOpen') or bond then return end;panel.Visible=not panel.Visible or mode~=m;mode=m; if panel.Visible then rebuild() end end
 local journalButton=button(gui,'I Journal',UDim2.fromOffset(95,36),UDim2.new(1,-210,0,15),function() toggle('Inventory') end);local powersButton=button(gui,'K Powers',UDim2.fromOffset(95,36),UDim2.new(1,-105,0,15),function() toggle('Tree') end)
+for i,b in {journalButton,powersButton} do
+ b.Size=UDim2.fromOffset(108,42)
+ Art.add(b,i==1 and "Journal" or "Bolt",UDim2.fromOffset(6,6),UDim2.fromOffset(29,29))
+ local text=label(b,i==1 and "Journal" or "Powers",UDim2.fromOffset(66,29),UDim2.fromOffset(36,6))
+ Instance.new("UITextSizeConstraint",text).MaxTextSize=15
+ b.TextTransparency=1
+end
 local scale=Instance.new('UIScale',hud)
 local function layout()
  local size=gui.AbsoluteSize
  scale.Scale=math.clamp(math.min((size.X-24)/316,size.Y/420),.65,1)
  local narrow=size.X<565
  for _,obj in gui:GetChildren() do
-  if obj:IsA('TextButton') and obj.Name~='Trail' and obj.Name~='Pack' then
-   local journal=obj.Text=='I Journal'
-   obj.Position=UDim2.new(1,journal and -210 or -105,0,narrow and math.ceil(174*scale.Scale)+20 or 15)
+  if obj:IsA('TextButton') and obj.Name~='Trail' then
+   local slot=obj==journalButton and 3 or obj==powersButton and 2 or 1
+   local row=size.X<705
+   local width=math.min(108,math.floor((size.X-35)/3))
+   obj.Size=UDim2.fromOffset(width,42)
+   obj.Position=UDim2.new(1,-5-slot*(width+7),0,row and math.ceil(174*scale.Scale)+20 or 11)
   end
  end
  notice.Position=UDim2.new(.26,0,0,math.ceil(174*scale.Scale)+(narrow and 60 or 18))
@@ -728,6 +753,7 @@ end
 for i,name in ipairs(actions) do
  keys[i]=button(challenge,i..'   '..name,UDim2.fromScale(.28,.19),UDim2.fromScale(.05+(i-1)*.31,.56),function() answer(i) end,ink)
  edge(keys[i],tints[i])
+ Art.add(keys[i],({"Heart","Leaf","Rush"})[i],UDim2.fromScale(.38,-.19),UDim2.fromScale(.24,.39))
 end
 button(challenge,'Release  /  B',UDim2.fromScale(.36,.128),UDim2.fromScale(.32,.815),function() send('CancelBond') end)
 local beats={}
@@ -771,8 +797,8 @@ local function trial(now)
  local open=q.start+q.beat*count
  timer.Size=UDim2.fromScale(math.clamp((q.deadline-now)/(q.deadline-open),0,1),1)
 end
-journalButton.BackgroundColor3=Color3.fromHex("1386F6")
-powersButton.BackgroundColor3=Color3.fromHex("9846DE")
+journalButton.BackgroundColor3=Color3.fromHex("16515C")
+powersButton.BackgroundColor3=Color3.fromHex("16515C")
 local function menus()
  gui:SetAttribute("InMenu",panel.Visible)
  gui:SetAttribute("Bonding",challenge.Visible)
@@ -860,13 +886,17 @@ conversation.Visible=false;edge(conversation,gold)
 local function closeTalk()
  conversation.Visible=false;gui:SetAttribute('Talking',false);bar.Visible=not bond
 end
+local function badge(key)
+ Art.add(conversation,key,UDim2.fromScale(.027,.026),UDim2.fromScale(.072,.175))
+end
 local function ranger(kind,data)
  if kind=='PracticeEnd' then closeTalk();notify(data);return end
  panel.Visible=false;conversation.Visible=true;gui:SetAttribute('Talking',true);bar.Visible=false
  for _,v in ipairs(conversation:GetChildren()) do if v:IsA('GuiObject') then v:Destroy() end end
  F.trim(conversation,gold)
  local duel=kind=='Practice'
- field(conversation,duel and ('ROUND '..data.round..'    /    '..data.mine..'   '..data.hp..' HP      vs      '..data.pet..'   '..data.rival..' HP') or data.name..'   /   '..string.upper(data.kind)..'     •     '..data.standing..'   '..data.trust..'    /    REP '..data.rep,.035,.04,.93,.18,gold,18)
+ badge(duel and 'Bolt' or 'Journal')
+ field(conversation,duel and ('ROUND '..data.round..'    /    '..data.mine..'   '..data.hp..' HP      vs      '..data.pet..'   '..data.rival..' HP') or data.name..'   /   '..string.upper(data.kind)..'     •     '..data.standing..'   '..data.trust..'    /    REP '..data.rep,.115,.04,.84,.18,gold,17)
  field(conversation,data.text,.04,.23,.92,.16,frost,16)
  field(conversation,duel and (data.name..' prepares '..data.move..'   •   Strike beats Feint, Feint beats Guard, Guard beats Strike') or (data.pet and data.pet..'    •    Training '..data.rank..' / 20    •    Friendly duel available' or 'Scouting for a new partner'),.04,.41,.92,.21,Color3.new(1,1,1),15)
  local actions=duel and {'Strike','Guard','Feint','Leave'} or data.pet and {'Quest','Duel','Hint','Release','Leave'} or {'Quest','Hint','Leave'}
@@ -881,7 +911,8 @@ local function market(message)
  panel.Visible=false;conversation.Visible=true;gui:SetAttribute('Talking',true);bar.Visible=false
  for _,v in ipairs(conversation:GetChildren()) do if v:IsA('GuiObject') then v:Destroy() end end
  F.trim(conversation)
- field(conversation,"OAKHEART   /   EXCHANGE        "..(state and state.crowns or 0).." CROWNS",.04,.038,.92,.135,gold,18)
+ badge("Crown")
+ field(conversation,"OAKHEART   /   EXCHANGE        "..(state and state.crowns or 0).." CROWNS",.108,.038,.84,.135,gold,17)
  field(conversation,message,.035,.20,.93,.12,frost,15)
  local seals=state and state.seals or {}
  for i=1,7 do
@@ -899,7 +930,8 @@ end
 local tracking=frame(gui,UDim2.fromOffset(302,76),UDim2.fromOffset(15,196),card)
 tracking.Name="FieldAssignment";tracking.Visible=false;edge(tracking,rim)
 F.trim(tracking,sea)
-local jobTitle=field(tracking,'',.04,.07,.92,.27,gold,13)
+Art.add(tracking,"Map",UDim2.fromOffset(6,4),UDim2.fromOffset(23,23))
+local jobTitle=field(tracking,'',.11,.07,.85,.27,gold,13)
 local jobBody=field(tracking,'',.04,.37,.92,.55,frost,14)
 local taskActive=false
 local signature=''

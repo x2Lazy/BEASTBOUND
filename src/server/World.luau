@@ -82,6 +82,17 @@ function W.build(origin,parent)
    end
    detail("Porch awning",V(6,.45,3),V(x,7,face-1.1),teal,M.Fabric).CFrame*=CFrame.Angles(-.18,0,0)
    detail("Lintel",V(19,.7,17),V(x,10.8,z),bark)
+   for _,side in {-1,1} do
+    for j=1,5 do
+     local pos=V(x+side*(j*2.05-.85),16.42-j, z)
+     local shingle=detail("Glazed tile",V(2.6,.45,20),pos,j%2==0 and C(203,65,47) or C(177,49,44),M.Slate)
+     shingle.CFrame*=CFrame.Angles(0,0,-side*.45)
+    end
+    for j=1,2 do
+     local beam=detail("Cross brace",V(.36,5,.4),V(x+side*5.55,8.35,z+8.42),bark)
+     beam.CFrame*=CFrame.Angles(0,0,side*(j==1 and .85 or -.85))
+    end
+   end
    detail("Chimney",V(2.2,6,2.2),V(x+5,14,z+4),stone,M.Brick)
    lamp(V(x-10,0,z-9))
    for j=1,4 do
@@ -106,6 +117,14 @@ function W.build(origin,parent)
     detail("Curb",V(1,.52,5.6),V(a*9,-.7,j*6*side),C(140,130,112),M.Cobblestone)
     detail("Curb",V(5.6,.52,1),V(j*6*side,-.7,a*9),C(140,130,112),M.Cobblestone)
    end
+  end
+ end
+ for _,z in {-22,22} do
+  for j=-6,6 do
+   local y=10.7+j*j*.076
+   detail("Festoon",V(2,.09,.1),V(j*1.9,y,z),bark).CFrame*=CFrame.Angles(0,0,j*.08)
+   local pennant=detail("Pennant",V(1.07,1.07,.1),V(j*1.9,y-.7,z),({teal,glow,C(232,79,52)})[j%3+1],M.Fabric)
+   pennant.CFrame*=CFrame.Angles(0,0,.785)
   end
  end
  local function tree(x,z,h,autumn)
@@ -224,8 +243,8 @@ function W.build(origin,parent)
  lighting.EnvironmentDiffuseScale=.52
  lighting.EnvironmentSpecularScale=.38
  local grade=Instance.new("ColorCorrectionEffect",lighting)
- grade.Contrast=.055;grade.Saturation=.1;grade.TintColor=C(255,249,239)
+ grade.Contrast=.095;grade.Saturation=.17;grade.TintColor=C(255,248,231)
  local sun=Instance.new("SunRaysEffect",lighting)
- sun.Intensity=.045;sun.Spread=.72
+ sun.Intensity=.073;sun.Spread=.72
 end
 return W

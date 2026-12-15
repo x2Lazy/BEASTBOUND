@@ -4,24 +4,25 @@ local RS=game.ReplicatedStorage.BeastboundShared
 local Rig=require(RS.PreviewRig)
 local U,H,V=UDim2.fromScale,Color3.fromHex,Vector3
 local Sky={}
+local Art=require(script.Parent.Artwork)
 local function card(p,name,x,y,w,h,c,kind)
  local a=Instance.new(kind or "Frame")
  a.Name=name;a.Position=U(x,y);a.Size=U(w,h);a.BackgroundColor3=H(c);a.BorderSizePixel=0
- Instance.new("UICorner",a).CornerRadius=UDim.new(.1,0)
- local st=Instance.new("UIStroke",a);st.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;st.Color=H("10224B");st.Thickness=3
- local g=Instance.new("UIGradient",a);g.Rotation=70;g.Color=ColorSequence.new(H("FFFFFF"),H("8891EF"))
+ Instance.new("UICorner",a).CornerRadius=UDim.new(0,16)
+ local st=Instance.new("UIStroke",a);st.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;st.Color=H("54948A");st.Thickness=1.4
+ local g=Instance.new("UIGradient",a);g.Rotation=70;g.Color=ColorSequence.new(H("FFFFFF"),H("B1C9D1"))
  a.Parent=p;return a
 end
 local function title(p,s,x,y,w,h,c)
  local l=Instance.new("TextLabel",p);l.BackgroundTransparency=1;l.Text=s;l.Font=Enum.Font.GothamBlack
  l.TextScaled=true;l.TextWrapped=true;l.TextColor3=H(c or "FFFFFF")
  l.Size=U(w,h);l.Position=U(x,y)
- local st=Instance.new("UIStroke",l);st.Color=H("122146");st.Thickness=1.75
+ Instance.new("UITextSizeConstraint",l).MaxTextSize=26
  return l
 end
 local function button(p,s,x,y,w,h,c,cb)
  local btn=card(p,s,x,y,w,h,c,"TextButton");btn.Text=""
- local l=title(btn,s,.06,.13,.88,.72)
+ local l=title(btn,s,.06,.13,.88,.72);l:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize=21
  local scale=Instance.new("UIScale",btn)
  local function size(v) Tween:Create(scale,TweenInfo.new(.14),{Scale=v}):Play() end
  btn.MouseEnter:Connect(function() size(1.035) end);btn.MouseLeave:Connect(function() size(1) end)
@@ -54,6 +55,7 @@ function Sky.inspect(vp,rig,cam)
  button(vp,"−",.89,.52,.09,.27,"209FFF",function() dist=math.min(22,dist+2);aim() end)
 end
 local function emblem(p,id)
+ if Art.add(p,id,U(.04,.265),U(.92,.415)) then return end
  if require(script.Parent.ForgeIcons)(p,id) then return end
  local vp=Instance.new("ViewportFrame",p);vp.BackgroundTransparency=1;vp.Size=U(.94,.41);vp.Position=U(.03,.25)
  vp.Ambient=H("C8DCF8");vp.LightColor=H("FFECCE")
@@ -64,76 +66,72 @@ function Sky.start(gui,remote)
  local screen=Instance.new("ScreenGui",gui.Parent);screen.IgnoreGuiInset=true;screen.Name="Skytrail";screen.ResetOnSpawn=false;screen.DisplayOrder=15
  local welcome=card(screen,"Welcome",0,0,1,1,"258CDF")
  welcome:FindFirstChildOfClass("UICorner"):Destroy()
- local function sparkle(x,y,s,c)
-  for i=0,1 do
-   local glint=Instance.new("Frame",welcome)
-   glint.AnchorPoint=Vector2.new(.5,.5);glint.Position=U(x,y);glint.BorderSizePixel=0
-   glint.Size=UDim2.fromOffset(i==1 and s or s*.16,i==1 and s*.16 or s)
-   glint.Rotation=12;glint.BackgroundColor3=H(c)
-  end
+ local bg=Art.add(welcome,"Valley",U(0,0),U(1,1))
+ if not bg then
+  local vp=Instance.new("ViewportFrame",welcome);vp.Size=U(.5,.84);vp.Position=U(.49,.09);vp.BackgroundTransparency=1
+  local pet=Rig.new("Sabertooth",H("FFBC54"),409)
+  Rig.pose(pet,V.zero,0,false,false,0);pet.model.Parent=vp
+  local cam=Instance.new("Camera",vp);cam.FieldOfView=43;vp.CurrentCamera=cam
+  cam.CFrame=CFrame.lookAt(V.new(-6,5,-9)*pet.scale,V.yAxis*2*pet.scale)
  end
- local burst=Instance.new("Frame",welcome);burst.Size=U(1,1);burst.BackgroundTransparency=1;burst.ClipsDescendants=true
- for i=1,18 do
-  local ray=Instance.new("Frame",burst);ray.BorderSizePixel=0;ray.AnchorPoint=Vector2.new(.5,.5)
-  ray.Position=U(.765,.48);ray.Rotation=i*10;ray.Size=U(2,.037);ray.BackgroundColor3=H("94FFFF")
-  ray.BackgroundTransparency=.925
+ local veil=Instance.new("Frame",welcome);veil.BorderSizePixel=0;veil.BackgroundColor3=H("041C23");veil.Size=U(1,1)
+ local wash=Instance.new("UIGradient",veil)
+ wash.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,.12),NumberSequenceKeypoint.new(.32,.36),NumberSequenceKeypoint.new(.65,1),NumberSequenceKeypoint.new(1,1)})
+ local function heading(t,y,w,h,color,cap)
+  local l=title(welcome,t,.063,y,w,h,color);l.TextXAlignment=Enum.TextXAlignment.Left
+  l:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize=cap
+  return l
  end
- for i=1,3 do
-  local disk=Instance.new("Frame",welcome);disk.BorderSizePixel=0;disk.Position=U(.761,.5);disk.AnchorPoint=Vector2.new(.5,.5)
-  disk.Size=U(.48-i*.032,.84-i*.05);disk.BackgroundColor3=H(i==2 and "FFE675" or "63DBFF")
-  disk.BackgroundTransparency=i==1 and .57 or .09
-  Instance.new("UIAspectRatioConstraint",disk);Instance.new("UICorner",disk).CornerRadius=UDim.new(1,0)
- end
- for i=1,14 do
-  local a=i*math.pi/7
-  sparkle(.764+.215*math.sin(a),.5+.384*math.cos(a),i%2==0 and 19 or 10,i%2==0 and "FFF9AD" or "D1FEFF")
- end
- local vp=Instance.new("ViewportFrame",welcome);vp.Size=U(.475,.78);vp.Position=U(.522,.11);vp.BackgroundTransparency=1
- vp.Ambient=H("C8DCF8");vp.LightColor=H("FFF4D3");vp.LightDirection=V.new(-1,-1,1)
- local pet=Rig.new("Sabertooth",H("FFBC54"),409)
- Rig.pose(pet,V.zero,0,false,false,0);pet.model.Parent=vp
- local cam=Instance.new("Camera",vp);cam.FieldOfView=43;vp.CurrentCamera=cam
- local focus=V.new(0,2.1,0)*pet.scale
- cam.CFrame=CFrame.lookAt(focus+V.new(-6,3,-9)*pet.scale,focus)
- local ribbon=card(welcome,"Edition",.065,.184,.35,.073,"10254C")
- title(ribbon,"THE LIVING KINGDOM",.04,.12,.92,.76,"ABFFFF")
- title(welcome,"BEASTBOUND",.048,.273,.478,.135,"FFDE53")
- local hint=title(welcome,"Gathering companions…",.065,.447,.41,.104)
+ heading("O A K H E A R T     /     0 . 4 1 1",.259,.435,.036,"FFCB60",18)
+ local logo=heading("BEASTBOUND",.305,.454,.137,"FFF6D7",112)
+ local shine=Instance.new("UIGradient",logo);shine.Rotation=90;shine.Color=ColorSequence.new(H("FFFFFF"),H("FFC569"))
+ local hint=heading("Gathering companions…",.458,.38,.086,"C9F4E3",25)
  local ready=false
- local play=button(welcome,"LOADING",.065,.63,.224,.126,"2FD777",function()
+ local play=button(welcome,"LOADING",.064,.592,.166,.086,"FFCB60",function()
   if not ready then return end
-  gui:SetAttribute("Welcome",false);welcome:Destroy()
+  gui:SetAttribute("Welcome",false);welcome:Destroy();Art.releaseValley()
  end)
+ play.TextColor3=H("113238")
  gui:SetAttribute("Welcome",true)
- button(welcome,"HOW TO PLAY",.31,.63,.206,.126,"AB5AF6",function() hint.Text="Find a gentle beast. Tap Tame, watch the calls and repeat them in order." end)
- title(welcome,"v0.410    •    OAKHEART",.06,.905,.27,.037)
- local spin=game:GetService("RunService").RenderStepped:Connect(function()
-  local t=os.clock()
-  cam.CFrame=CFrame.lookAt(focus+V.new(-6+math.sin(t*.74)*1.1,3+math.cos(t)*.23,-9)*pet.scale,focus)
+ local help=button(welcome,"How to play",.241,.592,.166,.086,"AAEFD4",function()
+  hint.Text="Find a gentle beast. Tap Tame, watch the calls and repeat them in order."
  end)
- welcome.Destroying:Connect(function() spin:Disconnect() end)
- enter(welcome)
+ help.TextColor3=H("103238")
+ heading("THE LIVING KINGDOM",.902,.38,.032,"AEE7CF",14)
+ play.Parent:FindFirstChildOfClass("UIStroke").Color=H("FFECAE")
+ for i=1,15 do
+  local mote=Instance.new("Frame",welcome)
+  mote.BorderSizePixel=0;mote.BackgroundColor3=H("FFEB94");mote.Rotation=45
+  mote.Position=U(.46+(i*.19)%.53,.68+(i*.173)%.31);mote.Size=UDim2.fromOffset(2+i%4,2+i%4)
+  Tween:Create(mote,TweenInfo.new(3+i%5,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut,-1,true),{Position=mote.Position-UDim2.fromScale(.02,.13),BackgroundTransparency=1}):Play()
+ end
  local shade=Instance.new("Frame",screen)
  shade.Size=U(1,1);shade.BackgroundColor3=H("091534");shade.BackgroundTransparency=.33
  shade.Visible=false;shade.Active=true
- local pack=card(screen,"Pack",.085,.115,.83,.77,"244D9C");pack.Visible=false
- title(pack,"COMPANION PACK",.045,.04,.7,.105,"FFDE53")
- local sub=title(pack,"",.055,.158,.85,.075)
+ local pack=card(screen,"Pack",.5,.5,.82,.75,"123540");pack.Visible=false
+ local headingLabel=title(pack,"Companion pack",.05,.055,.77,.082,"FFF3CA")
+ headingLabel.TextXAlignment=Enum.TextXAlignment.Left;headingLabel:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize=36
+ Art.add(pack,"Pack",U(.765,.035),U(.1,.138))
+ local sub=title(pack,"",.05,.16,.88,.062,"ACD5D0");sub.TextXAlignment=Enum.TextXAlignment.Left;sub:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize=16
  pack:GetPropertyChangedSignal("Visible"):Connect(function() shade.Visible=pack.Visible end)
- local function close() pack.Visible=false;gui:SetAttribute("Pack",false) end
+ local function close() pack.AnchorPoint=Vector2.new(.5,.5);Instance.new("UISizeConstraint",pack).MaxSize=Vector2.new(930,565);pack.Visible=false;gui:SetAttribute("Pack",false) end
  button(pack,"×",.885,.036,.075,.115,"FE575A",close)
- local open=button(gui,"Pack",.867,.362,.115,.06,"AB55FA",function()
+ local open=button(gui,"Pack",.867,.362,.115,.06,"174A52",function()
   if gui:GetAttribute("Talking") or gui:GetAttribute("Bonding") or gui:GetAttribute("InMenu") then return end
   if pack.Visible then close() else pack.Visible=true;gui:SetAttribute("Pack",true);enter(pack) end
  end)
+ open.Parent.Size=UDim2.fromOffset(108,42)
+ open.Parent.Position=UDim2.new(1,-120,0,11)
+ open.Position=U(.33,.1);open.Size=U(.63,.8);open:FindFirstChildOfClass("UITextSizeConstraint").MaxTextSize=15
+ Art.add(open.Parent,"Pack",U(.045,.12),U(.3,.76))
  local ids={"Bell","Sun","Prism"}
  local labels={}
  for i,id in ipairs(ids) do
-  local tile=card(pack,id,.035+(i-1)*.315,.27,.296,.67,({"199AFF","FF803B","9954FA"})[i])
+  local tile=card(pack,id,.035+(i-1)*.315,.27,.296,.67,({"205C6C","975631","584887"})[i])
   title(tile,({"Trail Bell","Sun Crest","Star Prism"})[i],.04,.046,.92,.12)
-  title(tile,({"Starter","3 gate seals","7 gate seals"})[i],.06,.177,.88,.08,"FFEF98")
+  title(tile,({"Starter","3 gate seals","7 gate seals"})[i],.06,.177,.88,.08,"FFDB88")
   emblem(tile,id)
-  labels[i]=button(tile,"EQUIP",.08,.725,.84,.19,"28C88E",function()
+  labels[i]=button(tile,"EQUIP",.08,.725,.84,.19,"14896F",function()
    if labels[i].Text~="LOCKED" then remote:FireServer("Charm",labels[i].Text=="REMOVE" and "None" or id) end
   end)
  end
@@ -143,13 +141,13 @@ function Sky.start(gui,remote)
   if kind~="State" then return end
   if s.creatures then current=s.creatures[s.active] end
   if not ready then
-   ready=true;play.Text="PLAY";hint.Text="Your adventure starts in Oakheart."
+   ready=true;play.Text="Play";hint.Text="Your adventure starts in Oakheart."
   end
   local count=0
   for _ in pairs(s.seals or {}) do count+=1 end
   sub.Text=current and (current.species.."   •   Cosmetic charms   •   "..count.." / 7 seals") or "Bond a companion to equip charms."
   for i,v in ipairs(labels) do v.Text=(not current or count<({0,3,7})[i]) and "LOCKED" or current.charm==ids[i] and "REMOVE" or "EQUIP"
-   v.Parent.BackgroundColor3=H(v.Text=="LOCKED" and "66708C" or v.Text=="REMOVE" and "E55E47" or "28C88E")
+   v.Parent.BackgroundColor3=H(v.Text=="LOCKED" and "394959" or v.Text=="REMOVE" and "E55E47" or "14896F")
   end
  end)
  local function visibility() open.Parent.Visible=not gui:GetAttribute("InMenu") and not gui:GetAttribute("Bonding") and not gui:GetAttribute("Talking") end

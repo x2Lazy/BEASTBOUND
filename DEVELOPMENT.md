@@ -1,5 +1,13 @@
 # BEASTBOUND development notes
 
+## v0.411 · Oakheart Valley
+
+Enable Mesh and Image APIs for the full scenery and artwork. From the repository root on macOS, run `swift art/pack.swift` to repack the ForgeGUI images as RGB565 data. Keep the original credits visible. Artwork shares the textures between panels. Cartography samples Atlas for the terrain shared by both map views. The vector map remains available if image creation fails.
+
+Facets builds seven mesh templates. Scenery shares them among trees, ridges, gardens and balloons, and shortens the garden drawing distance under reduced effects. These meshes are client decorations. Collision and travel remain server controlled.
+
+For a smoke test, enter through Play, inspect the journal, powers and field guide, then check the relief map, pack and both effects settings. Visit Blueveil north of the village and the drylands east of the river. Test narrow screens and low-memory devices separately before publishing.
+
 ## v0.410 · The Living Kingdom
 
 The Blender generator now uses 60 sets of proportions in catalog order. Keep the traits table aligned with Bestiary. Wildlife.blend contains a 24 fps timeline with 15 named markers. Run the wildlife command below to rebuild the project, Voxels, Motion and the field plate. The clips are generated from shared key poses and sampled in Blender. Choreography interpolates five channels at runtime and Visuals layers procedural turns, blinking, ear movement, body reactions and foot placement. The game uses local part assemblies and does not require a cloud animation upload.

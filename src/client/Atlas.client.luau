@@ -10,7 +10,7 @@ screen.Name="VerdantAtlas"
 screen.ResetOnSpawn=false
 screen.DisplayOrder=4
 local V,U,D=Vector2.new,UDim2.fromScale,UDim2.fromOffset
-local ink,cream,gold,sea=Color3.fromHex("132C5F"),Color3.fromHex("FFF4DA"),Color3.fromHex("F4CD86"),Color3.fromHex("70E8BD")
+local ink,cream,gold,sea=Color3.fromHex("103440"),Color3.fromHex("FFF4DA"),Color3.fromHex("F4CD86"),Color3.fromHex("70E8BD")
 local function box(parent,name,pos,size,color,kind)
  local f=Instance.new(kind or "Frame")
  f.Name=name;f.BackgroundColor3=color;f.BorderSizePixel=0;f.Position=pos;f.Size=size;f.Parent=parent
@@ -52,6 +52,7 @@ F.trim(panel);F.wash(panel)
 local map=box(panel,"Chart",U(.018,.028),U(.61,.94),ink,"TextButton")
 local radar=box(mini,"Local",D(6,6),D(160,150),ink)
 map.ClipsDescendants=true;radar.ClipsDescendants=true
+require(script.Parent.Artwork).add(panel,"Map",U(.644,.058),U(.06,.084))
 local function coords(x,z) return U(.5+x/1600,.5+z/1600) end
 local function xy(v) return V(.5+v.x/1600,.5+v.z/1600) end
 local function dot(parent,name,pos,n,c)
@@ -154,6 +155,7 @@ paint(localMap)
 task.defer(function()
  local draw=require(script.Parent:WaitForChild("Relief"))
  draw(main)
+ require(script.Parent.Cartography).paint(main,localMap)
 end)
 local camps,actors={},{}
 local objective
@@ -161,7 +163,7 @@ local markers={}
 local ways,relics={},{}
 local selected=1
 local waypoint
-local title=label(panel,"VERDANT KINGDOM",U(.65,.075),U(.33,.05),gold,15)
+local title=label(panel,"VERDANT KINGDOM",U(.706,.075),U(.262,.05),gold,15)
 local subtitle=label(panel,"",U(.65,.125),U(.33,.094),cream,26)
 local range=label(panel,"",U(.65,.228),U(.33,.045),sea,14)
 local hint=label(panel,"",U(.66,.275),U(.31,.049),cream,14)
@@ -201,7 +203,7 @@ local function show(id)
   b.BackgroundColor3=i==id and gold or (i==1 or ways[tostring(i)]) and sea or ink
  end
 end
-local perf=action(panel,"Effects   /   Full",U(.67,.85),U(.29,.045),Color3.fromHex("21404A"),function()
+local perf=action(panel,"Effects   /   Full",U(.67,.85),U(.29,.045),Color3.fromHex("184D56"),function()
  player:SetAttribute("ReducedFX",not player:GetAttribute("ReducedFX"))
 end)
 local text=perf:FindFirstChildOfClass("TextLabel")
@@ -288,11 +290,11 @@ map.Activated:Connect(function(io)
  mark((uv-V(.5,.5))*1600)
  status.Text="Custom pin placed"
 end)
-action(panel,"Travel",U(.66,.64),U(.31,.09),Color3.fromHex("0B976D"),function()
+action(panel,"Travel",U(.66,.64),U(.31,.09),Color3.fromHex("168575"),function()
  if selected~=1 and not ways[tostring(selected)] then status.Text="Discover this waystone first";return end
  remote:FireServer("Travel",selected)
 end)
-action(panel,"Pin camp",U(.66,.755),U(.145,.084),Color3.fromHex("2861CA"),function()
+action(panel,"Pin camp",U(.66,.755),U(.145,.084),Color3.fromHex("215B65"),function()
  local v=A.camps[selected];mark(V(v.x,v.z));status.Text=v.name.." pinned"
 end)
 action(panel,"Gate",U(.817,.755),U(.085,.084),Color3.fromHex("815537"),function()
@@ -324,8 +326,8 @@ game:GetService("RunService").RenderStepped:Connect(function(dt)
  local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
  if not cam or not root then return end
  local width=cam.ViewportSize.X
- miniScale.Scale=math.clamp(math.min(width/1080,cam.ViewportSize.Y/650),.53,1)
- mini.Position=UDim2.new(1,-12,0,width<565 and 159 or 62)
+ miniScale.Scale=width<440 and .41 or math.clamp(math.min(width/1080,cam.ViewportSize.Y/650),.53,1)
+ mini.Position=UDim2.new(1,-12,0,width<705 and 69 or 62)
  local pos=V(root.Position.X,root.Position.Z)
  local goal
  if objective then

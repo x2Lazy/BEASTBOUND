@@ -2,6 +2,14 @@
 
 A creature-taming adventure built in Roblox Studio. Explore Oakheart and six surrounding habitats, bond with wild beasts, develop their powers and challenge traveling rangers.
 
+## v0.411 · Oakheart Valley
+
+Follow the red roofs and bunting through Oakheart toward Blueveil Falls. Look for spotted mushrooms under the trees, striped balloons above the peaks and ochre spires beyond the river.
+
+Press **M** to see the terrain map and choose a camp. Open **J** to see creature temperaments and track bonds across the six habitats. The journal, pack, powers, conversations and combat HUD share the new teal and gold interface.
+
+[Title art](art/Valley.png) · [Icon sheet](art/Icons.png) · [Figma layouts](https://www.figma.com/design/w0ZE15aWqgNv0OLzP9Wgg3?node-id=5-16)
+
 ## v0.410 · The Living Kingdom
 
 Press **Play** on the new welcome screen. Open **I** and drag your companion to rotate the preview. Use the wheel or the on-screen controls to zoom. Open **Pack** to equip a cosmetic charm on the active companion. The Trail Bell is free. Sun Crest and Star Prism unlock at three and seven passport stamps.

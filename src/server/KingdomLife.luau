@@ -24,8 +24,8 @@ function K.build(parent,states,sync,rig)
  local function sign(part,name)
   local board=Instance.new("BillboardGui",part);board.Size=UDim2.fromOffset(164,27);board.MaxDistance=52
   local t=Instance.new("TextLabel",board);t.Size=UDim2.fromScale(1,1);t.Text=name;t.TextColor3=H("FFDE68")
-  t.BackgroundColor3=H("15294D");t.Font=Enum.Font.GothamBlack;t.TextSize=14
-  Instance.new("UICorner",t)
+  t.BackgroundColor3=H("103440");t.Font=Enum.Font.GothamBlack;t.TextSize=14
+  Instance.new("UICorner",t);require(game.ReplicatedStorage.BeastboundShared.Filigree).plate(t,H("FFCF78"))
  end
  for i,c in ipairs(A.camps) do
   local base=V(c.x-21,0,c.z+14)

@@ -22,6 +22,11 @@ local function sculpt()
      end
      high=math.max(high,math.ceil(h/4)*4)
      if mat==M.Grass and (x*x+z*z<165^2 or math.noise(x/38,z/38)>.06) then mat=M.LeafyGrass end
+     local zone=A.region(x,z)
+     if (zone==5 or zone==6) and not path and water>4 then
+      mat=h>38 or math.noise(x/46,z/46)>.49 and h>19
+      mat=mat and M.Sandstone or M.Sand
+     end
      if cave then mat=M.Slate end
      if math.abs(x)<53 and math.abs(z)<53 and not path then mat=M.LeafyGrass end
      columns[i][k]={h-2,mat,cave}
@@ -57,6 +62,11 @@ function L.build(parent)
   for _,d in plate:GetChildren() do if d:IsA("Decal") then d.Transparency=1 end end
  end
  sculpt()
+ T:SetMaterialColor(M.Sand,C(239,180,97))
+ T:SetMaterialColor(M.Sandstone,C(194,111,54))
+ T:SetMaterialColor(M.Grass,C(86,158,63))
+ T:SetMaterialColor(M.LeafyGrass,C(86,153,58))
+ T.WaterColor=C(36,167,171);T.WaterTransparency=.34;T.WaterReflectance=.18
  local rng=Random.new(405)
  local function part(name,size,pos,color,mat,solid)
   local o=Instance.new("Part")
@@ -88,6 +98,27 @@ function L.build(parent)
   if i%3==0 then
    for _,side in {-1,1} do part("Footbridge post",V(1,16,1),V(-600+side*5.5,y-5,streamZ+i*4),wood,M.Wood,true) end
   end
+ end
+ -- The stream below the northwest bluff stays outside the main north road.
+ for j=-3,3 do
+  local at=V(-45+j*2.4,0,-125)
+  local height=36-math.abs(j)*.26
+  local stream=part("Blueveil",V(2.55,height+1,1.35),at+V(0,height*.5,0),C(106,222,231),M.Glass)
+  stream.Transparency=.19;stream.CFrame*=CFrame.Angles(-.054,0,0)
+  local lip=part("Crest",V(2.5,.65,4),at+V(0,height,-1.35),C(184,251,246),M.SmoothPlastic)
+  local drops=Instance.new("ParticleEmitter",lip)
+  drops.Texture="rbxasset://textures/particles/smoke_main.dds";drops.Rate=11;drops.Lifetime=NumberRange.new(.81,1.1)
+  drops.Speed=NumberRange.new(24,31);drops.EmissionDirection=Enum.NormalId.Bottom;drops.Acceleration=V(0,-28,4)
+  drops.Transparency=NumberSequence.new(.52,.95);drops.Size=NumberSequence.new(1.75,2.8)
+  local foam=part("Foam",V(4,1.6,7),at+V(0,.53,1.8),C(210,255,255),M.SmoothPlastic)
+  foam.Shape=Enum.PartType.Ball;foam.Transparency=.18
+ end
+ local pool=part("Blueveil Pool",V(.55,23,34),V(-45,.12,-117),C(34,175,189),M.SmoothPlastic)
+ pool.Shape=Enum.PartType.Cylinder;pool.CFrame*=CFrame.Angles(0,0,math.pi*.5)
+ for i=1,19 do
+  local a=i*math.pi/19
+  local b=part("Boulder",V(4,2+i%3,3),V(-45+math.cos(a)*16,.3,-117+math.sin(a)*11),grey,M.Slate)
+  b.CFrame*=CFrame.Angles(.26,i,.34)
  end
  -- Two stepped falls on the shores of the lakes.
  for _,v in {{-137,-456},{254,136}} do
@@ -143,6 +174,7 @@ function L.build(parent)
   local zone=A.region(x,z)
   local h=rng:NextNumber(11,26)
   local pine=zone==4 or i%4==0
+  if (zone==5 or zone==6) and i%5~=0 then continue end
   local leaf=zone==3 and C(44,137,126) or zone==6 and C(195,130,53) or C(43,105,65)
   if i%6==0 then
    local rock=part("Outcrop",V(h*.6,h*.45,h*.58),V(x,y-1,z),grey,M.Slate,true)

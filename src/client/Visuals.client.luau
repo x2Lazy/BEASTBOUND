@@ -361,9 +361,9 @@ local function number(data)
  text.BackgroundTransparency=1
  text.Size=UDim2.fromScale(1,1)
  text.Font=Enum.Font.GothamBold
- text.TextSize=data.kind=="Finish" and 30 or 23
+ text.TextSize=data.kind=="Finish" and 32 or 21
  text.TextColor3=palette[data.kind]
- text.TextStrokeTransparency=.16
+ text.TextStrokeColor3=Color3.fromHex("09282F");text.TextStrokeTransparency=.08
  local prefix=({Heal="+",Guard="Guard  −",Taken="−",Finish="KO  "})[data.kind] or ""
  local amount=math.round(data.amount*10)/10
  text.Text=prefix..(amount==0 and "<0.1" or tostring(amount))
