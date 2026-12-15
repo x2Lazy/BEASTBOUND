@@ -33,3 +33,13 @@ The server gameplay draft is independent of the terrain. The audio draft uses th
 - Settings → Creature detail changes between Auto distance and Always high. This client preference lasts for the session. Always high keeps detailed models inside the current visibility range and may cost frame time. Light FX still limits visibility distance.
 - Studio tests covered 180 preview assemblies, all 12 lake populations, 39 NPCs, 907 ground samples, wet lake centers and dry waystones. At Starfall a fixed camera showed 3 high detail models in Auto and 10 in Always high. Zenith's wing angle changed by 53 degrees relative to the body. The loading art, controls and field view were inspected on desktop. Physical mobile, multiplayer and independent art review are pending.
 - Local vault references included Terrain Deep Dive - Materials Water and Performance, Pathfinding, and Enemy and NPC Animation.
+
+## Tracks · mini update
+
+Scenery now keys groves by their integer grid coordinates. A stationary player keeps 25 patches on full settings or nine in Light FX. The former loader accumulated new copies every 0.6 seconds. Vegetation, visibility ranges and detail budgets are unchanged.
+
+The field guide uses one cached image containing 180 pixel portraits. If editable images are unavailable, the guide uses its existing glyphs. The saved creature seed controls coat tint, markings, wing span and crest height where applicable. Existing species, combat values and saves remain compatible.
+
+Lake wildlife, territorial wanderers and moonlit encounters now choose destinations from a set of terrain-aware candidates. Individuals have their own cruising speed, pauses and heading preferences. Shy animals respond to a fast approach. Social, combat and taming states keep priority.
+
+Studio checks included ten active lake species, three area transitions, 180 field guide slots, 180 preview rigs and repeatable coat variants across all species. Use tests/Tracks.spec.luau on a client with editable images available to regression-test the cache and artwork. Device and multiplayer tests remain open.

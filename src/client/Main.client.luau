@@ -603,7 +603,7 @@ local function guide()
   local x,y=.01+(i-1)%2*.267,.15+math.floor((i-1)/2)*.121
   local tile=button(content,'',UDim2.fromScale(.253,.104),UDim2.fromScale(x,y),function() index=id;rebuild() end,index==id and Color3.fromHex("4259A6") or card:Lerp(def.coat,.22))
   local mark=owned[def.name] and "Crown" or ({"Leaf","Rush","Ice","Bolt"})[def.temper+1]
-  if not Art.add(tile,mark,UDim2.fromScale(.027,.14),UDim2.fromScale(.18,.72)) then
+  if not require(script.Parent.Portraits)(tile,def) and not Art.add(tile,mark,UDim2.fromScale(.027,.14),UDim2.fromScale(.18,.72)) then
    F.line(tile,UDim2.fromScale(.1,.5),UDim2.fromOffset(8,8),owned[def.name] and gold or def.coat,0,45)
   end
   edge(tile,index==id and gold or def.coat)

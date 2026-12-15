@@ -2,6 +2,7 @@
 local shared=game.ReplicatedStorage.BeastboundShared
 local B=require(shared.Bestiary)
 local A=require(shared.Atlas)
+local Kingdom=require(shared.Kingdom)
 local F={}
 local V=Vector3.new
 local awake={}
@@ -60,8 +61,8 @@ function F.advance(r,step,dt,now)
   local dir=(p-center)*V(1,0,1)
   return center+(dir.Magnitude>120 and dir.Unit*120 or dir)
  end
- local floor=A.sample(p.X,p.Z)
- local height=(r.enemy or r.claimed) and .35 or 4+math.sin(now*1.7+r.index)*2.4
+ local floor=Kingdom.height(p.X,p.Z)
+ local height=(r.enemy or r.claimed) and .35 or (r.altitude or 5)+math.noise(now*.38,r.index+.4)*1.5
  return V(p.X,r.position.Y+(floor+height-r.position.Y)*(1-math.exp(-4*dt)),p.Z)
 end
 return F
