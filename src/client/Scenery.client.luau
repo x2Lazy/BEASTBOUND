@@ -103,6 +103,50 @@ local function dress(id)
   if o then o.Color=Color3.new(1,1,1):Lerp(tint,.63);o.CastShadow=tree and not light end
  end
 end
+-- Seed each patch independently so revisiting a trail restores the same grove.
+local patches={}
+local function grove(cx,cz,light)
+ local pack=Instance.new("Folder",folder);pack.Name="Trail grove"
+ local rand=Random.new((cx+23)*101+cz+31)
+ for i=1,light and 14 or 32 do
+  local x,z=cx*112+rand:NextNumber(0,112),cz*112+rand:NextNumber(0,112)
+  if math.abs(x)>1550 or math.abs(z)>1940 or math.max(math.abs(x),math.abs(z))<705 then continue end
+  local h,w,path=A.sample(x,z)
+  if path or h>121 or w<9 or math.noise(x/115,z/144)<-.23 then continue end
+  local clear=true
+  for j=8,19 do
+   local v=A.routes[j]
+   if (x-v.x)^2+(z-v.z)^2<88^2 then clear=false;break end
+  end
+  if not clear then continue end
+  local dry=A.region(x,z)==5
+  local tree=i%3==1
+  local source=tree and (dry and acacia or oak) or (dry and dune or garden)
+  local k=rand:NextNumber(.6,tree and 2.35 or 1.8)
+  local ob=F.place(source,pack,V(x,h-.4,z),V(k,k*rand:NextNumber(.85,1.55),k),rand:NextNumber(0,6.28))
+  if ob then
+   ob.CastShadow=tree and not light
+   ob.Color=Color3.fromHex(h>74 and "BBD3F8" or i%5==0 and "FFCF89" or "D7FDF1")
+  end
+ end
+ return pack
+end
+local previousLight
+local function stream(pos)
+ local light=player:GetAttribute("ReducedFX")
+ local x,z=math.floor(pos.X/112),math.floor(pos.Z/112)
+ local span=light and 1 or 2
+ for key,v in pairs(patches) do
+  if previousLight~=light or math.abs(key.X-x)>span or math.abs(key.Y-z)>span then v:Destroy();patches[key]=nil end
+ end
+ previousLight=light
+ for i=x-span,x+span do
+  for j=z-span,z+span do
+   local key=Vector2.new(i,j)
+   if not patches[key] then patches[key]=grove(i,j,light);task.wait() end
+  end
+ end
+end
 while task.wait(.6) do
  local rootPart=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
  local nearest,best=nil,430
@@ -113,5 +157,6 @@ while task.wait(.6) do
    if dist<best then nearest,best=id,dist end
   end
  end
+ if rootPart then stream(rootPart.Position) end
  if nearest~=activeLake then activeLake=nearest;dress(nearest) end
 end

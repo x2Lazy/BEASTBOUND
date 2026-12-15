@@ -25,11 +25,14 @@ A.camps={
 }
 A.bridges={-300,0,400}
 A.caves={{-494,-202},{532,-440},{-433,438}}
+local W=require(script.Parent.Watershed)
+A.roads=W.roads
 A.routes=table.clone(A.zones)
 for i,name in ipairs({"Rimeglass","Tidefall","Wisteria","Honeywash","Ashmere","Duskfen","Floecrest","Opaline","Rainwell","Sunshoal","Emberrift","Starfall"}) do
  local side=i<=6 and -1 or 1
  local level=8+math.abs((i-1)%6-2)*5+(side==1 and 10 or 0)
- A.routes[i+7]={name=name.." Lake",short=name,x=850*side,z=-1500+600*((i-1)%6),lakeX=1080*side,min=level,level=level.." – "..(level+9)}
+ local x,z=table.unpack(W.lakes[i])
+ A.routes[i+7]={name=name.." Lake",short=name,x=x-230*side,z=z,lakeX=x,min=level,level=level.." – "..(level+9)}
 end
 function A.region(x,z)
  if x*x+z*z<110^2 then return 1 end
@@ -49,19 +52,25 @@ function A.sample(x,z)
  local river=math.abs(x-A.river(z))-17
  local lake=distance(x,z,-137,-375)-89
  local pool=distance(x,z,254,209)-79
- local stream=x< -135 and math.abs(z-A.brook(x))-10 or math.huge
- local dx=math.abs(x)-1080
- local dz=z-(math.clamp(math.floor((z+1800)/600),0,5)*600-1500)
+ local stream=x> -778 and x< -135 and math.abs(z-A.brook(x))-10 or math.huge
+ local dx,dz,best=0,0,math.huge
+ for _,v in W.lakes do
+  local d=(x-v[1])^2+(z-v[2])^2
+  if d<best then best=d;dx=math.abs(x)-math.abs(v[1]);dz=z-v[2] end
+ end
  local t=math.clamp((dx+96)/180,0,1)
- local basin=math.sqrt(dx*dx+dz*dz)-132-t*t*(3-2*t)*(42+29*math.sin(z/65+x/94)+25*math.cos(x/58-z/41)+11*math.sin(x/19+z/31))
+ local basin=math.sqrt(dx*dx+dz*dz)-132-t*t*(3-2*t)*(38+29*math.sin(z/65+x/94)+25*math.cos(x/58-z/41)+11*math.sin(x/19+z/31))
  local water=math.min(river,lake,pool,stream,basin)
- local path=math.min(math.abs(z),math.abs(x))
+ local path=math.min(math.abs(x)<1090 and math.abs(z) or math.huge,math.abs(z)<840 and math.abs(x) or math.huge)
  for _,cross in A.bridges do
   if x>0 and x<520 then path=math.min(path,math.abs(z-cross)) end
  end
- if z<0 then path=math.min(path,math.abs(x+600)) end
- path=math.min(path,math.abs(math.abs(x)-850))
- if math.abs(x)>680 and math.abs(x)<945 then path=math.min(path,math.abs(math.abs(z)%600-300)) end
+ if z<0 and z> -840 then path=math.min(path,math.abs(x+600)) end
+ local road=W.roads[x>0 and 1 or -1]
+ local u=math.clamp(z/8+251,1,500.999)
+ local j=math.floor(u)
+ path=math.min(path,math.abs(math.abs(x)-road[j]-(u-j)*(road[j+1]-road[j])))
+ if dx> -250 and dx< -120 then path=math.min(path,math.abs(dz)) end
  return Kingdom.height(x,z),water,path<7
 end
 return A

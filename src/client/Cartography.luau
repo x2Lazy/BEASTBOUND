@@ -16,9 +16,9 @@ local function build()
    local x,z=(i+.5)*3200/n-1600,(j+.5)*4000/n-2000
    local h,water,path=A.sample(x,z)
    local noise=math.noise(x/48,z/48,.9)
-   local zone=A.region(x+noise*36,z+noise*26)
-   local slope=math.clamp(((left or h)+(above[i] or h)-2*h)*.064,-.35,.24)
-   local light=1+slope+noise*.16+math.noise(x*.19,z*.19)*.044
+   local zone=A.region(x+noise*137+math.sin(z/209)*64,z+noise*115+math.sin(x/173)*71)
+   local slope=math.clamp(((left or h)+(above[i] or h)-2*h)*.027,-.35,.24)
+   local light=1+slope+noise*.16+math.noise(x*.19,z*.19)*.021
    local color=palette[zone]
    if h>44 then color=color:Lerp(zone==4 and ice or rock,math.clamp((h-44)/63,0,1)) end
    if water<0 then color=river:Lerp(deep,math.min(-water/22,.9));light=1+noise*.13

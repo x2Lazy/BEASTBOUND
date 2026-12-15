@@ -17,7 +17,8 @@ end
 -- Rank in batches and admit one new assembly per frame to bound creation work.
 local function rank(camera)
  local candidates={}
- local radius=light and 24 or 48
+ local full=game.Players.LocalPlayer:GetAttribute("FullWildlife")
+ local radius=full and (light and 135 or 245) or light and 24 or 48
  for m,r in pairs(rigs) do
   r.want=false
   if not m.Parent or m:GetAttribute("Ranger") then continue end
@@ -29,7 +30,7 @@ local function rank(camera)
   end
  end
  table.sort(candidates,function(a,b) return a.score<b.score end)
- for i=1,math.min(light and 2 or 6,#candidates) do candidates[i].want=true end
+ for i=1,math.min(full and #candidates or light and 2 or 6,#candidates) do candidates[i].want=true end
  for _,r in pairs(rigs) do if not r.want then drop(r) end end
 end
 local frameCost=1/60
@@ -120,7 +121,8 @@ Run.RenderStepped:Connect(function(dt)
   end
   r.elapsed=(r.elapsed or 0)+dt
   if r.elapsed<(distance>205 and .22 or distance>96 and .12 or distance>52 and .065 or 0) then continue end
-  if not r.full and distance>(light and 42 or frameCost>.026 and 65 or 96) then
+  local flying=(r.form=="dragon" or r.form=="bird" or r.form=="insect") and m:GetAttribute("Activity")~="Sleeping"
+  if not flying and not r.full and distance>(light and 42 or frameCost>.026 and 65 or 96) then
    -- A rigid silhouette at range avoids per-joint work and shadow invalidations.
    if r.lastFar~=target then
     local base=target*CFrame.new(0,-1.7*r.scale,0)
@@ -139,6 +141,17 @@ Run.RenderStepped:Connect(function(dt)
   local elapsed=now-(m:GetAttribute("ReactAt") or -10)
   local reaction=m:GetAttribute("Reaction")
   local form=r.form
+  local beat,amp=0,0
+  if flying then
+   local freq=form=="insect" and 5.8 or form=="bird" and 2.55 or 1.12
+   beat=now*freq*6.283+sc*8
+   local glide=form=="insect" and 0 or math.clamp((math.sin(now*.97+sc*13)-.24)*2,0,1)
+   amp=(1-glide*.94)*(form=="insect" and .57 or .91)
+   local bank=math.clamp(r.cf:VectorToObjectSpace(target.LookVector).X*2.9,-.48,.48)
+   local lift=m:GetAttribute("Role")=="Sky" and 0 or 1.1
+   base*=CFrame.new(0,(lift+.19*math.sin(beat)*amp)*sc,0)*CFrame.Angles(-.14+.068*math.sin(beat)*amp,0,bank)
+   gait=0
+  end
   if form=="rabbit" and not r.full then
    local hop=math.max(0,math.sin(r.phase)) * gait
    base*=CFrame.new(0,hop*.72*sc,0)*CFrame.Angles(.19*math.cos(r.phase)*gait,0,0)
@@ -223,7 +236,8 @@ Run.RenderStepped:Connect(function(dt)
    elseif g and g:sub(1,4)=="wing" then
     local side=tonumber(g:sub(5))
     local pivot=CFrame.new(.78*side*sc,2.48*sc,0)
-    off*=pivot*CFrame.Angles(0,0,side*(breath*.12+math.sin(os.clock()*10)*gait*.52))*pivot:Inverse()
+    local flap=flying and (.09+amp*math.cos(beat)) or breath*.12+math.sin(os.clock()*10)*gait*.52
+    off*=pivot*CFrame.Angles(0,flying and side*.18*math.sin(beat)*amp or 0,side*flap)*pivot:Inverse()
    elseif g and g:sub(1,3)=="arm" then
     local side=tonumber(g:sub(4))
     local mood=m:GetAttribute("Mood")
@@ -242,9 +256,10 @@ Run.RenderStepped:Connect(function(dt)
      if form=="rabbit" then phase=r.phase+(z>0 and math.pi or 0)
      elseif r.speed>10 and not m:GetAttribute("Ranger") then phase=r.phase+(z>0 and math.pi or 0)+x*.47 end
      local swing=pose and pose[5]*(x*z>0 and -1 or 1) or math.sin(phase)*.56*gait
+     if flying then swing=-1.04+.09*math.sin(beat-.7)*amp end
      local lift=(math.max(0,math.cos(phase))*.29*gait+(z<0 and math.max(0,rise)*1.2 or 0))*sc
      -- Counter the body's forward travel around the hip, keeping grounded paws fixed.
-     local brace=-math.asin(shift/1.62)
+     local brace=flying and 0 or -math.asin(math.clamp(shift/1.62,-1,1))
      local drop=1.62*(1-math.cos(brace))*sc
      off=CFrame.new(0,lift-drop,0)*CFrame.new(pivot)*CFrame.Angles(swing+brace,0,0)*CFrame.new(-pivot)
     end

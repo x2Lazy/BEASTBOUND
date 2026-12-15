@@ -6,6 +6,8 @@ return function(r,m,activity,age,wind,action,now,dt)
  if age>=0 and age<wind+.38 then
   clip=curves[action] and action or "Bite"
   phase=age<wind and .6*age/math.max(.01,wind) or .6+.4*(age-wind)/.38
+ elseif (r.form=="bird" or r.form=="dragon" or r.form=="insect") and activity~="Sleeping" then
+  clip="Flight";phase=(now*(r.form=="insect" and 5.8 or r.form=="bird" and 2.55 or 1.12)+r.scale*8/6.283)%1
  elseif r.speed>1 then
   clip=m:GetAttribute("Injured") and "Limp" or r.speed>10 and "Run" or "Walk"
   if r.form=="rabbit" or r.form=="cat" and r.speed>13 then clip="Leap" end

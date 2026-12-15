@@ -275,9 +275,46 @@ def creature(i,n,f,color,k):
  for j in range(count):
   box(0,h+depth*.5+.08,-.97+j*.39,.32,.19+.09*(count-j),.32,6 if j%2==0 else 7,'body',24)
  return palette
+def signature(i,f,name):
+ # Each species has a stable silhouette, even within a single family.
+ rng=random.Random(name)
+ motif=(i//10+i*3)%6
+ wings=f in ('bird','dragon','insect')
+ water=f in ('koi','shark','ray','serpent')
+ span=rng.uniform(1.22,1.88) if wings else 1
+ stretch=rng.uniform(.79,1.23)
+ crest=rng.uniform(.62,1.5)
+ for j,(g,c,x,y,z,w,h,d,a,b,r) in enumerate(parts):
+  if g.startswith('wing'):
+   x*=span;w*=span;z+=abs(x)*(.1+.07*motif);d*=stretch
+   if motif%2 and abs(x)>2:c=7 if motif==1 else 6
+  if g=='tail' or g.startswith('coil'):
+   z*=stretch;d*=stretch
+   if j%5==0:c=6
+  if g=='ears':h*=crest;y+=.25*(crest-1)
+  parts[j]=(g,c,x,y,z,w,h,d,a,b,r)
+ top=max(y+h/2 for g,c,x,y,z,w,h,d,*_ in parts if g=='head' and abs(x)<.9)
+ nose=min(z for g,c,x,y,z,w,h,d,*_ in parts if g=='head')
+ for side in [-1,1]:
+  if motif in (0,3):
+   for k in range(2+motif):
+    box(side*(.29+k*.07),top-.27+k*.08,nose+.76+k*.28,.21,crest*(1-k*.13),.32,7 if k==0 else 2,'head',rx=34,rz=-side*25)
+  elif motif in (1,4):
+   for k in range(3):
+    box(side*(.52+.23*k),top-.46-k*.14,nose+.61,.84,.19,crest*.8,6 if k==1 else 2,'head',ry=-side*26,rz=side*(30-motif*8))
+  else:
+   for k in range(3+motif):
+    box(side*(.4+k*.055),top-.18+.15*k,nose+.87+.09*k,.24,.36,.25,7 if k+1==3+motif else 1,'head')
+  if water:
+   for k in range(2+i//10%5):
+    box(side*(.51+.15*k),2.08,.2+k*.25,.17,crest*.54,.61,6 if k%2 else 2,'coil1',rx=43,rz=-side*45)
+  elif wings:
+   for k in range(3+motif):
+    box(side*(1.24+.21*k)*span,2.79+.07*k,.65+.18*k,.51,.17,stretch*(1.65-.12*k),7 if k%3==0 else 2,'wing'+str(side),ry=side*28,rz=side*18)
 for i,(n,f,c,size,temper,style,k) in enumerate(catalog):
  parts=[]
  palette=creature(i,n,f,c,k)
+ signature(i,f,n)
  sx,sy,sz,count=traits[i]
  parts=[(g,c,round(x*sx/100,3),round(y*sy/100,3),round(z*sz/100,3),round(w*sx/100,3),round(h*sy/100,3),round(d*sz/100,3),*angles) for g,c,x,y,z,w,h,d,*angles in parts]
  roots[n]=assembly(n,palette,((i%10)*(22 if outer else 12),(i//10)*(52 if outer else 14),0),float(size)/100,groups[i//10])
@@ -292,6 +329,7 @@ for record in records:out.append(lua(record)+',')
 out+=['},species={']+[n+'='+lua(v)+',' for n,v in models.items()]+['}}']
 (shared/('FrontierParts.luau' if outer else 'Voxels.luau')).write_text('\n'.join(out)+'\n')
 print('Creature library',len(models),len(records),min(len(m[1]) for m in models.values()),max(len(m[1]) for m in models.values()))
+clips['Flight']=[(sin(a)*.19,5*cos(a),3*sin(a),0,0) for a in [j*pi/4 for j in range(9)]]
 scene.render.fps=24
 tracks={}
 start=1
@@ -312,7 +350,11 @@ for clip,keys in clips.items():
     if outer and group.startswith('coil'):
      k=int(group[4:])
      obj.location.x+=.115*k*sin(2*pi*j/(len(keys)-1)-k*.52)
-    if outer and group.startswith('wing'):
+    if clip=='Flight' and group.startswith('wing'):
+     pivot=Vector((.78*int(group[4:]),0,2.48))
+     obj.rotation_euler.y=-int(group[4:])*.85*cos(j*pi/4)
+     obj.location=pivot-obj.rotation_euler.to_matrix()@pivot+Vector((0,0,lift))
+    elif outer and group.startswith('wing'):
      obj.rotation_euler.y+=int(group[4:])*.45*sin(2*pi*j/(len(keys)-1))
     for prop in ['location','rotation_euler']:obj.keyframe_insert(data_path=prop,frame=frame)
  tracks[clip]=[]

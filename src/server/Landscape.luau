@@ -200,6 +200,18 @@ function L.build(parent)
  for i,v in ipairs(A.routes) do
   if v.lakeX then
    local side=math.sign(v.x)
+   local canvas=C(239,156,82):Lerp(C(52,175,172),(i%5)/4)
+   for _,bank in {-1,1} do
+    local hub=V(v.x+12*side,0,v.z+bank*23)
+    for _,a in {-1,1} do
+     for _,b in {-1,1} do part("Tent pole",V(.39,8,.39),hub+V(a*5,3.5,b*4),wood,M.Wood) end
+     local roof=part("Canvas",V(7,.46,11),hub+V(a*3,8,0),canvas,M.Fabric)
+     roof.CFrame*=CFrame.Angles(0,0,-a*.4)
+     part("Bench",V(7,1,1.4),hub+V(0,.6,a*3),wood,M.WoodPlanks)
+    end
+    local lamp=part("Lantern",V(.9,1.45,.9),hub+V(0,6,-bank*4),gold,M.Neon)
+    local bulb=Instance.new("PointLight",lamp);bulb.Color=gold;bulb.Range=15;bulb.Brightness=1.6
+   end
    local anchor=V(v.lakeX-side*128,0,v.z)
    part("Fishing pier",V(29,.72,8),anchor,wood,M.WoodPlanks,true)
    for _,s in {-1,1} do
