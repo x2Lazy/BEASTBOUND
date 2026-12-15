@@ -1,3 +1,5 @@
+local Research=require(script.Parent.Research)
+local updateProfile=require(script.Parent.ProfileUpdate)
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local Run=game:GetService("RunService")
@@ -46,7 +48,7 @@ local function sync(p,s,msg,periodic)
  end
  local state={crowns=s.data.crowns or 0,seals=s.data.seals or {},resonance=r and math.floor(r.charge or 0) or 0,opponent=target and target.g.element,active=s.data.active,hp=r and math.floor(r.hp) or 0,maxhp=g and maxhp(g) or 0,energy=r and math.floor(r.energy) or 0,summoned=r~=nil,mode=s.mode,message=msg,cd=r and r.cd or {},saved=s.loaded,target=s.target and s.target.index,lockUntil=s.lockUntil or 0,mastery=g and g.mastery}
  if not periodic or not s.sent then
-  state.creatures=s.data.creatures;s.sent=true
+  state.creatures=s.data.creatures;state.research=Research.status(s.data);s.sent=true
  end
  remote:FireClient(p,"State",state)
 end
@@ -60,7 +62,7 @@ local function save(p,s,release)
  if not s.loaded or (s.releasing and not release) then return end
  if release then s.releasing=true end
  while s.saving do task.wait(.1) end;if not s.loaded or (s.releasing and not release) then return end;s.saving=true
- local ok,result=pcall(function() return DS:UpdateAsync("p"..p.UserId,function(old)
+ local ok,result=updateProfile(function() return DS:UpdateAsync("p"..p.UserId,function(old)
  if type(old)~="table" or old.session~=session then return nil end
  return {payload=s.data,session=release and "" or session,expires=release and 0 or os.time()+180}
  end) end);s.saving=false;if release and ok then s.loaded=false end
@@ -68,7 +70,7 @@ local function save(p,s,release)
 end
 local function setup(p)
  local s={data={creatures={},active=0},mode="Follow",last=0};states[p]=s
- local ok,data=pcall(function() return DS:UpdateAsync("p"..p.UserId,function(old)
+ local ok,data=updateProfile(function() return DS:UpdateAsync("p"..p.UserId,function(old)
  if type(old)=="table" and old.session and old.session~="" and old.session~=session and (old.expires or 0)>os.time() then return nil end
  local payload=type(old)=="table" and (old.payload or old) or s.data
  if type(payload.creatures)~="table" or (#payload.creatures>0 and not payload.creatures[payload.active]) then payload=s.data end
@@ -78,6 +80,7 @@ local function setup(p)
  if ok and not data then p:Kick("Your creatures are active in another server. Try again shortly.");return end
  if not ok and not Run:IsStudio() then p:Kick("Saving unavailable. Please try again.");return end
  s.loaded=ok;if ok then s.data=data.payload end
+ Research.refresh(s.data)
  for _,g in ipairs(s.data.creatures) do B.prepare(g) end
  s.ready=true
  remote:FireClient(p,"Atlas",{ways=s.data.ways or {},relics=s.data.relics or {}})
@@ -241,7 +244,7 @@ local function release(p,s,msg)
   q.t.calmUntil=workspace:GetServerTimeNow()+4
  end
  s.bond=nil
- if p.Parent==Players then remote:FireClient(p,"BondEnd",msg) end
+ if p.Parent==Players then remote:FireClient(p,"BondEnd",msg,Research.status(s.data)) end
 end
 local function signalRound(p,q,now,result)
  local count=2+q.round+math.floor(q.rank/2)
@@ -252,19 +255,20 @@ local function signalRound(p,q,now,result)
   q.pattern[i]=n
  end
  q.step=1
- q.token+=1
+ s.nextBondToken=(s.nextBondToken or 0)+1
+ q.token=s.nextBondToken
  local beat=.85-.065*q.rank
  local start=now+1.35
  q.open=start+beat*count
  q.close=q.open+3+count*(1.5-.14*q.rank)
  remote:FireClient(p,"Bond",{start=start,beat=beat,pattern=q.pattern,deadline=q.close,
-  round=q.round,stress=q.stress,token=q.token,result=result,species=q.t.g.species,rank=q.rank})
+  round=q.round,limit=q.limit,stress=q.stress,token=q.token,result=result,species=q.t.g.species,rank=q.rank})
 end
 local function miss(p,s,now)
  local q=s.bond
  q.stress+=1
- if q.stress>=2 then release(p,s,"The beast broke away. Give it a moment.")
- else signalRound(p,q,now,"Trust shaken  •  Last chance") end
+ if q.stress>=q.limit then release(p,s,"The beast broke away. Give it a moment.")
+ else signalRound(p,q,now,q.stress==q.limit-1 and "Last chance" or "Trust shaken") end
 end
 local function checkBond(p,s,now)
  local q=s.bond
@@ -304,13 +308,13 @@ local function tame(p,s,root,now)
  s.target=nil
  s.mode="Follow"
  local rank=math.clamp(math.ceil(t.g.level/3)+(C.Species[t.g.species].style=="Bear" and 1 or 0),1,5)
- s.bond={t=t,round=1,stress=0,rank=rank,token=0}
+ s.bond={t=t,limit=Research.prepare(s.data,rank),round=1,stress=0,rank=rank,token=0}
  signalRound(p,s.bond,now,"Watch the sequence")
 end
 local function respond(p,s,arg,now)
  checkBond(p,s,now)
  local q=s.bond
- if not q or type(arg)~="table" or arg.token~=q.token or now<q.open or arg.step~=q.step then return end
+ if not Research.accept(q,arg,now) then return end
  if arg.action~=q.pattern[q.step] then miss(p,s,now) return end
  q.step+=1
  if q.step<=#q.pattern then
@@ -324,6 +328,7 @@ local function respond(p,s,arg,now)
   t.g.points=2
   t.g.slots={"Bolt","Burst","Mend","Rush"}
   table.insert(s.data.creatures,t.g)
+  local researchBonus=Research.refresh(s.data)
   s.data.crowns=(s.data.crowns or 0)+10
   if s.data.active==0 then s.data.active=1 end
   release(p,s,"Creature bonded!")
@@ -331,7 +336,7 @@ local function respond(p,s,arg,now)
   t.model:Destroy()
   wild[t.index]=nil
   task.delay(12,function() spawnWild(t.index) end)
-  sync(p,s,"Bonded with "..t.g.species.."  •  +10 crowns   /   I for journal")
+  sync(p,s,"Bonded with "..t.g.species.."  •  +"..(10+researchBonus).." crowns   /   J for research")
  end
 end
 local function unlocked(s,id)
@@ -440,6 +445,9 @@ remote.OnServerEvent:Connect(function(p,cmd,arg)
  if s.bond then
   if cmd=="Respond" then respond(p,s,arg,now) end
   return
+ end
+ if cmd=="Rations" and type(arg)=="boolean" and s.data.research then
+  s.data.research.enabled=arg;sync(p,s);return
  end
  if cmd=="Charm" and g and not s.duel and type(arg)=="string" then
   local cost=({None=0,Bell=0,Sun=3,Prism=7})[arg]
