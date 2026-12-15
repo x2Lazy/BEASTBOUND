@@ -179,7 +179,7 @@ Named geometry calls and model factories. Repeated instances share an entry. Dyn
 
 - src/server/Rangers.luau — rootOf, flat, actor, add, say, available, Rangers.start, walk, drop, adopt, talk, show, api.finish, round, damage, api.command, alarm, api.react, think, api.step
 
-- src/server/Rig.luau — 
+- src/server/Rig.luau — authoritative creature assembly
 
 - src/server/World.luau — Amber glass, Ancient arena pillar, Arch beam, Arch crest, Arena floor, Banner, Border ridge, Broken colonnade, Canopy, Chimney, Compass inlay, Corner beam, Cross brace, Crossbar, Curb, Distant ridge, Fence rail, Fern, Festoon, Frame, Frostfall portal, Gable, Gable trim, Gate footing, Glazed tile, Gold hem, Harvest, Kingdom road, Lantern cap, Lantern post, Lintel, Lit window, Marigold, Market canopy, Market pole, Moss cap, Mullion, Oak, Oak brace, Oakheart gate, Pennant, Porch awning, Post, Produce stall, Roof, Shutter, Snow line, Spirit crystal, Timber, Valance, Wildflower, Window, Window box, Window trim, W.build, p, room, detail, lamp, tree, outsideCamp, disc
 
@@ -265,7 +265,7 @@ All paths below are relative to src. Changes after e3b75b7 are tracked in the ch
 ## Item and VFX definitions
 The following source records retain their original keys. Reference them when changing replication, cost, cooldown and presentation. Inspect runtime variations separately.
 
-### src/server/Market.luau 
+### src/server/Market.luau
 
 ```luau
 7 local function eligible(p,s,part)
@@ -284,7 +284,7 @@ The following source records retain their original keys. Reference them when cha
 95  reply(item=="Manual" and g.species.." gained one skill point." or g.species.." is fully rested.")
 ```
 
-### src/shared/Config.luau 
+### src/shared/Config.luau
 
 ```luau
 3  Dodge={key="Z",cost=12,cd=3.2,window=.52},
@@ -357,7 +357,7 @@ The following source records retain their original keys. Reference them when cha
 78 C.Nodes.Evolution10={branch="Evolution",tier=10,requires="Evolution9",name="Ascendant Wrath",kind="hybrid",cost=32,cd=14,range=28,damage=42}
 ```
 
-### src/client/Visuals.client.luau 
+### src/client/Visuals.client.luau
 
 ```luau
 8 local light=game.Players.LocalPlayer:GetAttribute("ReducedFX")==true
@@ -399,7 +399,7 @@ The following source records retain their original keys. Reference them when cha
 415   if camera and (camera.CFrame.Position-data.position).Magnitude<(light and 60 or 150) and #effects:GetChildren()<(light and 38 or 125) then effect(data) end
 ```
 
-### src/client/Weather.client.luau 
+### src/client/Weather.client.luau
 
 ```luau
 3 local function localPart(name)
@@ -407,7 +407,7 @@ The following source records retain their original keys. Reference them when cha
 80   game.Debris:AddItem(meteor,1.2)
 ```
 
-### src/server/FieldSites.luau 
+### src/server/FieldSites.luau
 
 ```luau
 3 local function build(parent,part)

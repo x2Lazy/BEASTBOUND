@@ -1,0 +1,22 @@
+# v0.412 · Field Notes preview
+Status is internal review. Do not publish, migrate live data or tag this build until the gates in [master_plan](master_plan.md) pass. Original release e3b75b7 is the rollback point. The game uses the existing Beastbound_v2 store and a new research subrecord. Never restore a test profile into the live store.
+
+## Change inventory
+1. Setup PR #1 updated .gitignore and added docs/audit_v_current.md. The local AGENTS.md points to the vault. Its absolute path stays outside the public remote. Existing Roblox, ForgeGUI and other MCPs were preserved. Superpowers is installed as a marketplace plugin. SFXMint, Context7 and GitHub have MCP entries, with no secret values committed.
+2. Design PR #9 added docs/perf_baseline.md, game_design_v2.md and master_plan.md. Issues #2–8 track acceptance. Performance measurements apply to the preview, not the 0.411 release.
+3. Research draft #10 changed src/server/Main.server.luau and src/client/Main.client.luau. New src/server/Research.luau, ProfileUpdate.luau, tests/Research.spec.luau, tests/ProfileUpdate.spec.luau and docs/balance.md. Claims are server-owned. Verify bulk load and contested captures before a live test.
+4. Map draft #11 added blender/Blockout.blend and Highlands.blend, tools/terrain.py, spires.py, tri_check.py, src/client/Highlands.client.luau and Observatories.luau plus docs/map_plan.md. Changed src/shared/Kingdom.luau and src/client/Scenery.client.luau. Replaced the relief data, kept gameplay anchors and removed duplicate ridge rendering. Older settlement assets remain. No change to live terrain data outside playtests.
+5. Effects draft #12 added src/client/EffectService.luau and docs/vfx_library.md and changed Visuals.client.luau. The module caps local bursts and pools temporary geometry. Built-in particles remain until custom flipbooks pass review.
+6. UI draft #13 added src/client/UIController, InterfaceTheme, Home, Credits, Settings, Results and Pause modules. Updated Artwork, Skytrail and Atlas.client. Added design/FieldNotes.js, design/manifest.json and design/figma_exports with Bolt, Crest, Crown, Heart, Ice, Journal, Leaf, Map, Pack and Rush SVGs. Added docs/design_system.md. The prior image bank remains in Git. The title uses a live scene and a rig. Current Figma file is empty due to a tool quota.
+7. Audio draft #14 added src/client/AudioManager.luau, tools/audio_plan.py and docs/audio_manifest.json. Audio.client is now the bootstrap. Original approved library IDs continue to play. Five local buses, a maximum of eight simultaneous short cues, a rain player and four loop players. Music fades in 1.8 seconds between regional tracks, Wildlands in combat and Arena during a boss. The same track can be shared until new licensed recordings are available.
+8. Integration adds README.md preview notes, docs/performance.md, docs/changelog.md and docs/index.md. No project files moved or purged. Do not include source recordings, API credentials, test injections or personal vault settings in any public commit.
+
+## Manual regression checklist
+- Fresh player opens Play. Loaded roster opens Continue. Repeat on phone landscape, portrait, tablet, Xbox profile and actual controller. Exit before a target is selected and confirm Custom camera follows the player.
+- Trial with no companion and an eligible beginner. Repeat with an active companion and a target at exactly 30% health. Check cancellation, death, owner leaving, late input and two players targeting the same animal. Verify no duplicate payment on reconnect.
+- Simulate a throttled session acquisition and conflicting owner. A nil result must never count as a retryable failure. Use an isolated universe with version history enabled before any real persistence test.
+- Test rollover from 59 to 60 distinct species and the 72 creature cap. Check journal, tree, dialogue, shop, duels, regions, gates, caves and effects under both quality settings.
+- Check phone heat and memory after 15 minutes. Inspect rendering and script time for boss, travel, crowd, roster and join spikes. Confirm license and approval of every final game asset. Collect independent review using the vault quality rubrics before merge.
+
+## Dependencies
+The server gameplay draft is independent of the terrain. The audio draft uses the new controls from UI. Review the five feature PRs separately and compare against the integrated branch. Do not deploy the integration branch until the same file tree has passed review. See [performance](performance.md) for measured values and missing coverage.
