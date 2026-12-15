@@ -8,13 +8,13 @@ return function(ui,p,s)
  vp.Position=narrow and UDim2.fromScale(.62,.01) or UDim2.fromScale(.49,.1)
  vp.Size=narrow and UDim2.fromScale(.36,.22) or UDim2.fromScale(.51,.8)
  vp.Ambient=Color3.fromHex("BBD3CD");vp.LightColor=Color3.fromHex("FFD178")
- local rig=Rig.new("Sabertooth",Color3.fromHex(t.gold),412)
+ local rig=Rig.new("Northwind",Color3.fromHex(t.gold),412)
  Rig.pose(rig,Vector3.zero,0,false,false,0);rig.model.Parent=vp
  s.cam=Instance.new("Camera",vp);s.scale=rig.scale;vp.CurrentCamera=s.cam;s.cam.FieldOfView=40
  Art.add(p,"Crest",UDim2.fromScale(.08,.085),UDim2.fromScale(.12,.105))
  ui.text(p,"FIELD NOTES    /    0.412",.23,.11,.38,.055,16,t.gold)
  ui.text(p,"BEASTBOUND",.08,.245,.84,.135,72)
- ui.text(p,"Find a gentle beast. Learn its calls. Build your bond.",.085,.405,.81,.11,21,t.dim)
+ ui.text(p,"Explore 12 lakes. Meet 180 species across land, water and sky.",.085,.405,.81,.11,21,t.dim)
  if not s.ready then
   ui.text(p,"Opening your journal…",.08,.59,.82,.08,20)
   local bar=ui.box(p,.08,.72,.84,.02,t.surface)

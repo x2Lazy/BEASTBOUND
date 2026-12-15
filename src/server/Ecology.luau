@@ -61,6 +61,13 @@ function E.start(ctx)
   return b
  end
  local function daily(w,now,rain,dark)
+  if w.index>=130 then
+   local theta=now*.32+w.index
+   local sky=w.role=="Sky"
+   local radius=sky and 24 or w.role=="Water" and 9 or 6
+   act(w,sky and "Soaring" or w.role=="Water" and "Swimming" or "Foraging",w.home+V(math.cos(theta),0,math.sin(theta))*radius,sky and 10 or 4)
+   return
+  end
   local b=needs(w,now,rain)
   local role=w.role
   local camp=A.camps[w.zone]
@@ -160,7 +167,7 @@ function E.start(ctx)
   end
   for _,w in pairs(wild) do if free(w,now) then daily(w,now,rain,dark) end end
   for _,w in pairs(wild) do
-   if free(w,now) and (w.role=="Alpha" or w.g.temper==3 and w.role~="Pack") then hunt(w,now) end
+   if w.index<130 and free(w,now) and (w.role=="Alpha" or w.g.temper==3 and w.role~="Pack") then hunt(w,now) end
   end
   for _,w in pairs(wild) do
    describe(w,w.bondOwner and "Bonding" or w.enemy and "Fighting" or w.chasing and "Pursuing" or w.activity or "Roaming")

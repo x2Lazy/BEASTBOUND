@@ -216,6 +216,9 @@ Run.RenderStepped:Connect(function(dt)
      local ear=CFrame.new(0,3.3*sc,-1.7*sc)
      off*=ear*CFrame.Angles(.19*math.sin(now*12)*math.max(0,math.cos(now*2))^6,0,0)*ear:Inverse()
     end
+   elseif g and g:sub(1,4)=="coil" then
+    local j=tonumber(g:sub(5))
+    off*=CFrame.new(math.sin(now*3-j*.52)*sc*.115*j,math.sin(now*2-j*.28)*sc*.09,0)
    elseif g=="tail" then local pivot=Vector3.new(0,2,1.8)*sc;off*=CFrame.new(pivot)*CFrame.Angles(0,math.sin(os.clock()*2+r.phase*.3)*(m.Name=="Fox" and .42 or .2),0)*CFrame.new(-pivot)
    elseif g and g:sub(1,4)=="wing" then
     local side=tonumber(g:sub(5))

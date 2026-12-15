@@ -77,3 +77,41 @@ game:GetService("RunService").Heartbeat:Connect(function()
   if p.Parent~=target then p.Parent=target end
  end
 end)
+
+-- Keep one ring of lake scenery loaded. Geometry is shared across all twelve shores.
+local lakeFolder=Instance.new("Folder",folder)
+lakeFolder.Name="Lakeside"
+local activeLake
+local function dress(id)
+ lakeFolder:ClearAllChildren()
+ if not id then return end
+ local lake=A.routes[id]
+ local seed=Random.new(8209+id)
+ local dry=id==11 or id==12 or id==17 or id==18
+ local tint=Color3.fromHex(({"ADC9F5","97EAD2","FFBCE2","FFCC66","F28556","AE9AFF","CDEEFF","F7D5FA","6FCFA6","FFBE68","FF885A","A79BE4"})[id-7])
+ local light=player:GetAttribute("ReducedFX")
+ for i=1,light and 60 or 180 do
+  local a=seed:NextNumber(0,6.283)
+  local r=seed:NextNumber(142,314)
+  local x,z=lake.lakeX+math.cos(a)*r,lake.z+math.sin(a)*r
+  local y,w,path=A.sample(x,z)
+  if path or w<7 or (math.abs(z-lake.z)<30 and math.abs(x)<990) then continue end
+  local tree=i%3==0 or (not dry and i%4==1)
+  local source=tree and (dry and acacia or oak) or (dry and dune or garden)
+  local size=tree and seed:NextNumber(.87,2.2) or seed:NextNumber(.7,1.7)
+  local o=F.place(source,lakeFolder,V(x,y-.45,z),V(size,size,size),a)
+  if o then o.Color=Color3.new(1,1,1):Lerp(tint,.63);o.CastShadow=tree and not light end
+ end
+end
+while task.wait(.6) do
+ local rootPart=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+ local nearest,best=nil,430
+ if rootPart then
+  for id=8,19 do
+   local v=A.routes[id]
+   local dist=(rootPart.Position-V(v.lakeX,0,v.z)).Magnitude
+   if dist<best then nearest,best=id,dist end
+  end
+ end
+ if nearest~=activeLake then activeLake=nearest;dress(nearest) end
+end

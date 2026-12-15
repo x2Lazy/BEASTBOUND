@@ -13,7 +13,7 @@ local function build()
  for j=0,n-1 do
   local left
   for i=0,n-1 do
-   local x,z=(i+.5)*1600/n-800,(j+.5)*1600/n-800
+   local x,z=(i+.5)*3200/n-1600,(j+.5)*4000/n-2000
    local h,water,path=A.sample(x,z)
    local noise=math.noise(x/48,z/48,.9)
    local zone=A.region(x+noise*36,z+noise*26)

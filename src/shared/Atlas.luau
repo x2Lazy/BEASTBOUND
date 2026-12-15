@@ -1,5 +1,5 @@
 -- World coordinates in studs. The atlas, regional audio and terrain share this data.
-local A={}
+local A={width=3200,depth=4000}
 local Kingdom=require(script.Parent:WaitForChild("Kingdom"))
 A.archives=Kingdom.sites
 -- Music by APM, ambient field recordings by Pro Sound Effects (Roblox Creator Store).
@@ -25,6 +25,12 @@ A.camps={
 }
 A.bridges={-300,0,400}
 A.caves={{-494,-202},{532,-440},{-433,438}}
+A.routes=table.clone(A.zones)
+for i,name in ipairs({"Rimeglass","Tidefall","Wisteria","Honeywash","Ashmere","Duskfen","Floecrest","Opaline","Rainwell","Sunshoal","Emberrift","Starfall"}) do
+ local side=i<=6 and -1 or 1
+ local level=8+math.abs((i-1)%6-2)*5+(side==1 and 10 or 0)
+ A.routes[i+7]={name=name.." Lake",short=name,x=850*side,z=-1500+600*((i-1)%6),lakeX=1080*side,min=level,level=level.." – "..(level+9)}
+end
 function A.region(x,z)
  if x*x+z*z<110^2 then return 1 end
  if x>180 then return z< -135 and 4 or z>220 and 7 or 6 end
@@ -44,12 +50,18 @@ function A.sample(x,z)
  local lake=distance(x,z,-137,-375)-89
  local pool=distance(x,z,254,209)-79
  local stream=x< -135 and math.abs(z-A.brook(x))-10 or math.huge
- local water=math.min(river,lake,pool,stream)
+ local dx=math.abs(x)-1080
+ local dz=z-(math.clamp(math.floor((z+1800)/600),0,5)*600-1500)
+ local t=math.clamp((dx+96)/180,0,1)
+ local basin=math.sqrt(dx*dx+dz*dz)-132-t*t*(3-2*t)*(42+29*math.sin(z/65+x/94)+25*math.cos(x/58-z/41)+11*math.sin(x/19+z/31))
+ local water=math.min(river,lake,pool,stream,basin)
  local path=math.min(math.abs(z),math.abs(x))
  for _,cross in A.bridges do
   if x>0 and x<520 then path=math.min(path,math.abs(z-cross)) end
  end
  if z<0 then path=math.min(path,math.abs(x+600)) end
+ path=math.min(path,math.abs(math.abs(x)-850))
+ if math.abs(x)>680 and math.abs(x)<945 then path=math.min(path,math.abs(math.abs(z)%600-300)) end
  return Kingdom.height(x,z),water,path<7
 end
 return A

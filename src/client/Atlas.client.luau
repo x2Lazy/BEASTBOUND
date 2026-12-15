@@ -56,8 +56,8 @@ local map=box(panel,"Chart",U(.018,.028),U(.61,.94),ink,"TextButton")
 local radar=box(mini,"Local",D(6,6),D(160,150),ink)
 map.ClipsDescendants=true;radar.ClipsDescendants=true
 require(script.Parent.Artwork).add(panel,"Map",U(.644,.058),U(.06,.084))
-local function coords(x,z) return U(.5+x/1600,.5+z/1600) end
-local function xy(v) return V(.5+v.x/1600,.5+v.z/1600) end
+local function coords(x,z) return U(.5+x/3200,.5+z/4000) end
+local function xy(v) return V(.5+v.x/3200,.5+v.z/4000) end
 local function dot(parent,name,pos,n,c)
  local o=box(parent,name,pos,D(n,n),c)
  o.AnchorPoint=V(.5,.5);o.Rotation=45
@@ -69,12 +69,13 @@ local function chart(host,multiple)
  return f
 end
 local main=chart(map,1)
-local localMap=chart(radar,5)
+local localMap=chart(radar,10)
+localMap.Size=U(10,12.5)
 -- A vector field guide works even when editable images are disabled.
 local function paint(host)
  local layer=box(host,"Relief",U(0,0),U(1,1),Color3.fromHex("203c38"))
  local function patch(x,z,w,h,c)
-  local shape=box(layer,"Land",coords(x,z),U(w/1600,h/1600),Color3.fromHex(c))
+  local shape=box(layer,"Land",coords(x,z),U(w/3200,h/4000),Color3.fromHex(c))
   shape.AnchorPoint=V(.5,.5)
   return shape
  end
@@ -91,6 +92,14 @@ local function paint(host)
  local tint={"967742","386550","29726D","596E82","795F45","8B693C","77474A"}
  patch(-310,-473,980,654,land[3]);patch(-310,17,980,326,land[2]);patch(-310,490,980,620,land[5])
  patch(490,-467.5,620,665,land[4]);patch(490,42.5,620,355,land[6]);patch(490,510,620,580,land[7])
+ for i=8,19 do
+  local v=A.routes[i]
+  ellipse(v.lakeX,v.z,304,304,"CDB47C")
+  ellipse(v.lakeX,v.z,264,264,"2DA6AE")
+  ellipse(v.lakeX,v.z,211,211,"12597C")
+  patch(v.x,v.z,12,600,"CFB579")
+  patch(v.x*.9,v.z,212,12,"CFB579")
+ end
  local rng=Random.new(411)
  for j=1,54 do
   local x,z=rng:NextNumber(-730,730),rng:NextNumber(-735,735)
@@ -166,16 +175,17 @@ local markers={}
 local ways,relics={},{}
 local selected=1
 local waypoint
-local title=label(panel,"VERDANT KINGDOM",U(.706,.075),U(.262,.05),gold,15)
+local title=label(panel,"THE EXPANSE",U(.706,.075),U(.262,.05),gold,15)
 local subtitle=label(panel,"",U(.65,.125),U(.33,.094),cream,26)
 local range=label(panel,"",U(.65,.228),U(.33,.045),sea,14)
 local hint=label(panel,"",U(.66,.275),U(.31,.049),cream,14)
 local status=label(panel,"",U(.65,.545),U(.33,.073),gold,13)
 local counter=label(panel,"",U(.65,.9),U(.33,.05),gold,12)
-local lines={}
+local lines,keys={},{}
 for i,key in ipairs({"FIELD CAMP","HERD","PACK","AFTER DARK"}) do
  local yy=.337+(i-1)*.05
  local l=label(panel,key,U(.659,yy),U(.12,.04),Color3.fromHex("A6C5CA"),11)
+ keys[i]=l
  l.TextXAlignment=Enum.TextXAlignment.Left
  local v=label(panel,"",U(.78,yy),U(.184,.04),cream,13)
  v.TextXAlignment=Enum.TextXAlignment.Right;lines[i]=v
@@ -189,7 +199,26 @@ for i=1,7 do
  dot(localMap,"Gate",coords(site[1],site[2]),7,gold)
 end
 for _,x in ipairs({-16,16}) do dot(localMap,"Exchange",coords(x,-32),6,gold) end
+local book=require(game.ReplicatedStorage.BeastboundShared.Bestiary)
 local function show(id)
+ local headings=id>7 and {"WATER","SKY","SHORE","FIELD GUIDE"} or {"FIELD CAMP","HERD","PACK","AFTER DARK"}
+ for i,l in ipairs(keys) do l.Text=headings[i] end
+ if id>7 then
+  selected=id
+  local v=A.routes[id]
+  local start=(id-2)*10
+  subtitle.Text=v.name
+  range.Text="LEVELS   "..v.level
+  hint.Text=ways[tostring(id)] and "Beacon attuned. Travel when out of combat." or "Follow the gold trail to attune this beacon."
+  lines[1].Text=book.list[start+4].name
+  lines[2].Text=book.list[start+7].name
+  lines[3].Text=book.list[start+10].name
+  lines[4].Text="#"..(start+1).." – "..(start+10)
+  status.Text="4 swimmers   /   3 flyers   /   3 shore"
+  counter.Text="LAKE   "..(id-7).." / 12     •     NORTH ↑"
+  for i,b in ipairs(markers) do b.BackgroundColor3=i==id and gold or (i==1 or ways[tostring(i)]) and sea or ink end
+  return
+ end
  local site=A.camps[id]
  lines[1].Text=site.name;lines[2].Text=site.family;lines[3].Text=site.hunter
  lines[4].Text=({[2]="Moonlit Owl",[3]="Moonlit Mothwing",[7]="Moonlit Raven"})[id] or "Camp shelter"
@@ -221,12 +250,16 @@ local function toggle(open)
  hud.Enabled=not open
  if open then show(selected) end
 end
-for i,v in ipairs(A.zones) do
+hud:GetAttributeChangedSignal("GuideRoute"):Connect(function()
+ local id=hud:GetAttribute("GuideRoute")
+ if id and A.routes[id] then selected=id;toggle(true);hud:SetAttribute("GuideRoute",nil) end
+end)
+for i,v in ipairs(A.routes) do
  local pos=coords(v.x,v.z)
  local b=box(main,v.name,pos,D(17,17),ink,"TextButton")
  b.AnchorPoint=V(.5,.5);b.Rotation=45;rim(b,cream,3)
  markers[i]=b
- local name=label(main,v.short,pos+UDim2.new(0,0,0,-13),U(.22,.048),cream,14)
+ local name=label(main,i<=7 and "" or v.short,pos+UDim2.new(0,0,0,-13),U(.22,.048),cream,14)
  name.AnchorPoint=V(.5,1);name.TextStrokeTransparency=.14;name.ZIndex=5
  b.Activated:Connect(function() show(i) end)
  dot(localMap,v.short,pos,8,gold)
@@ -287,20 +320,21 @@ end)
 map.Activated:Connect(function(io)
  if not io then return end
  local uv=(V(io.Position.X,io.Position.Y)-map.AbsolutePosition)/map.AbsoluteSize
- for i,v in ipairs(A.zones) do
-  if (xy(v)-uv).Magnitude<.052 then show(i);return end
+ for i,v in ipairs(A.routes) do
+  if (xy(v)-uv).Magnitude<.041 or (v.lakeX and (V(.5+v.lakeX/3200,.5+v.z/4000)-uv).Magnitude<.041) then show(i);return end
  end
- mark((uv-V(.5,.5))*1600)
+ mark((uv-V(.5,.5))*V(3200,4000))
  status.Text="Custom pin placed"
 end)
 action(panel,"Travel",U(.66,.64),U(.31,.09),Color3.fromHex("168575"),function()
  if selected~=1 and not ways[tostring(selected)] then status.Text="Discover this waystone first";return end
  remote:FireServer("Travel",selected)
 end)
-action(panel,"Pin camp",U(.66,.755),U(.145,.084),Color3.fromHex("215B65"),function()
- local v=A.camps[selected];mark(V(v.x,v.z));status.Text=v.name.." pinned"
+action(panel,"Pin site",U(.66,.755),U(.145,.084),Color3.fromHex("215B65"),function()
+ local v=A.camps[selected] or A.routes[selected];mark(V(v.x,v.z));status.Text=v.name.." pinned"
 end)
-action(panel,"Gate",U(.817,.755),U(.085,.084),Color3.fromHex("815537"),function()
+action(panel,"Goal",U(.817,.755),U(.085,.084),Color3.fromHex("815537"),function()
+ if selected>7 then local v=A.routes[selected];mark(V(v.lakeX,v.z));status.Text="Lake center pinned";return end
  local site=A.archives[selected];mark(V(site[1],site[2]));status.Text="Hold R beneath the arch to stamp"
 end)
 action(panel,"×",U(.91,.755),U(.06,.084),ink,function() mark(nil);status.Text="" end)
@@ -352,10 +386,11 @@ game:GetService("RunService").RenderStepped:Connect(function(dt)
   local offset=delta/math.max(320,math.max(math.abs(delta.X),math.abs(delta.Y))/.45)
   taskDot.Position=U(.5+offset.X,.5+offset.Y)
  end
- localMap.Position=U(-2-pos.X/320,-2-pos.Y/320)
+ localMap.Position=U(-4.5-pos.X/320,-5.75-pos.Y/320)
  you.Position=coords(pos.X,pos.Y)
  arrow.Rotation=math.deg(math.atan2(cam.CFrame.LookVector.X,-cam.CFrame.LookVector.Z))
  local v=A.zones[A.region(pos.X,pos.Y)]
+ for i=8,19 do local lake=A.routes[i];if (pos-V(lake.lakeX,lake.z)).Magnitude<295 then v=lake;break end end
  miniTitle.Text=v.name
  miniSub.Text="M  /  "..(workspace:GetAttribute("Weather") or "WORLD MAP")
  if waypoint then

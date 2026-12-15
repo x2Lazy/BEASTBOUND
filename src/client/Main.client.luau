@@ -300,7 +300,7 @@ local function drawJournal()
  if not g then index=state.active;g=active() end
  local accent=C.Colors[g.element]
  local isActive=index==state.active
- field(content,string.format('ROSTER   %02d / 72',#state.creatures),0,0,.31,.08,gold,14)
+ field(content,string.format('ROSTER   %02d / 200',#state.creatures),0,0,.31,.08,gold,14)
  roster=Instance.new('ScrollingFrame')
  roster.Name='Roster'
  roster.BackgroundTransparency=1
@@ -350,6 +350,7 @@ local function drawJournal()
   local aspect=vp.AbsoluteSize.X/math.max(1,vp.AbsoluteSize.Y)
   local distance=math.max(13.3,16/math.max(.5,aspect))
   local center=Vector3.new(0,2.36,0)*rig.scale
+  if rig.model:GetAttribute("Form")=="serpent" then center+=Vector3.zAxis*6*rig.scale;distance*=2.5 end
   cam.CFrame=CFrame.lookAt(center+Vector3.new(.82,.24,-.65).Unit*distance*rig.scale,center)
  end
  Sky.inspect(vp,rig,cam)
@@ -393,7 +394,9 @@ local function animateJournal(dt)
  if p.cam then
   local angle=.72+math.sin(p.age*.59)*.57
   local center=Vector3.yAxis*2.3*r.scale
-  p.cam.CFrame=CFrame.lookAt(center+Vector3.new(math.sin(angle),.26,-math.cos(angle))*13*r.scale,center)
+  local serpent=r.model:GetAttribute("Form")=="serpent"
+  if serpent then center+=Vector3.zAxis*6*r.scale;angle=1.27+.2*math.sin(p.age) end
+  p.cam.CFrame=CFrame.lookAt(center+Vector3.new(math.sin(angle),.26,-math.cos(angle))*(serpent and 32 or 15)*r.scale,center)
  end
  local t=p.age*p.speed
  local breath=CFrame.new(0,.048*math.sin(t)*r.scale,0)
@@ -402,7 +405,14 @@ local function animateJournal(dt)
  local head=breath*neck*CFrame.Angles(.045*math.sin(t),.17*math.sin(t*.55),0)*neck:Inverse()
  local tail=breath*base*CFrame.Angles(.06*math.cos(t),.27*math.sin(t*1.4),0)*base:Inverse()
  for _,part in ipairs(r.parts) do
-  if part.g=='head' or part.g=='jaw' or part.g=='ears' or part.g=='eyes' or part.g=='tail' then
+  if part.g and part.g:sub(1,4)=="coil" then
+   local k=tonumber(part.g:sub(5))
+   part.p.CFrame=CFrame.new(math.sin(t*1.6-k*.52)*.115*k*r.scale,0,0)*part.cf
+  elseif part.g and part.g:sub(1,4)=="wing" then
+   local side=tonumber(part.g:sub(5))
+   local joint=CFrame.new(side*.8*r.scale,2.2*r.scale,0)
+   part.p.CFrame=joint*CFrame.Angles(0,0,side*.29*math.sin(t*1.6))*joint:Inverse()*part.cf
+  elseif part.g=='head'  or part.g=='jaw' or part.g=='ears' or part.g=='eyes' or part.g=='tail' then
    local transform=part.g=='tail' and tail or head
    part.p.CFrame=transform*part.cf
   end
@@ -572,17 +582,19 @@ local function guide()
   if not owned[v.species] then total+=1;owned[v.species]=true end
  end
  local function flip(dir)
-  region=2+(region-2+dir)%6;index=(region-2)*10+1;confirm=nil;rebuild()
+  region=2+(region-2+dir)%18;index=(region-2)*10+1;confirm=nil;rebuild()
  end
  button(content,'‹',UDim2.fromScale(.066,.1),UDim2.fromScale(.01,.01),function() flip(-1) end)
  button(content,'›',UDim2.fromScale(.066,.1),UDim2.fromScale(.47,.01),function() flip(1) end)
- field(content,Atlas.zones[region].name,.08,.01,.38,.1,gold,21)
+ button(content,Atlas.routes[region].name.."   ↗",UDim2.fromScale(.376,.098),UDim2.fromScale(.085,.01),function()
+  panel.Visible=false;preview=nil;gui:SetAttribute("GuideRoute",region)
+ end,Color3.fromHex("215B65"))
  Art.add(content,"Journal",UDim2.fromScale(.585,.008),UDim2.fromScale(.057,.085))
- field(content,string.format('%02d / 60   BONDED',total),.65,.008,.33,.078,frost,16)
- for i=1,6 do
+ field(content,string.format('%02d / 180   BONDED',total),.65,.008,.33,.078,frost,16)
+ for i=1,18 do
   local count=0
   for k=1,10 do if owned[B.list[(i-1)*10+k].name] then count+=1 end end
-  local track=frame(content,UDim2.fromScale(.052,.009),UDim2.fromScale(.636+(i-1)*.057,.089),i==region-1 and frost or card)
+  local track=frame(content,UDim2.fromScale(.016,.009),UDim2.fromScale(.636+(i-1)*.019,.089),i==region-1 and frost or card)
   if count>0 then frame(track,UDim2.fromScale(count/10,1),UDim2.fromScale(0,0),gold) end
  end
  for i=1,10 do
@@ -596,7 +608,7 @@ local function guide()
   end
   edge(tile,index==id and gold or def.coat)
   field(tile,string.format('%02d   %s',id,def.name),.21,.04,.76,.54,owned[def.name] and gold or Color3.new(1,1,1),16)
-  field(tile,owned[def.name] and 'BONDED' or B.disposition(def),.21,.59,.76,.31,frost,12)
+  field(tile,(def.medium and string.upper(def.medium)..'  /  ' or '')..(owned[def.name] and 'BONDED' or B.disposition(def)),.21,.59,.76,.31,frost,12)
  end
  local def=B.list[index]
  local research=state.research

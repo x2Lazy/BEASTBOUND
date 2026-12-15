@@ -4,8 +4,11 @@ local V,C,M=Vector3.new,Color3.fromRGB,Enum.Material
 local L={}
 local function sculpt()
  -- Write one tile at a time so high peaks don't dictate memory for every valley.
- for ix=-800,720,80 do
-  for iz=-800,720,80 do
+ local n=0
+ for ix=-1600,1520,80 do
+  for iz=-2000,1920,80 do
+   n+=1
+   if n%16==0 then task.wait() end
    local columns={}
    local high=4
    for i=1,20 do
@@ -163,7 +166,7 @@ function L.build(parent)
  local function nearFeature(x,z)
   for _,v in A.camps do if (x-v.x)^2+(z-v.z)^2<40^2 then return true end end
   for _,c in ipairs(A.caves) do if (x-c[1])^2+(z-c[2])^2<56^2 then return true end end
-  for _,v in ipairs(A.zones) do if (x-v.x)^2+(z-v.z)^2<72^2 then return true end end
+  for _,v in ipairs(A.routes) do if (x-v.x)^2+(z-v.z)^2<72^2 then return true end end
   return false
  end
  for i=1,1370 do
@@ -194,7 +197,20 @@ function L.build(parent)
    end
   end
  end
- for i,v in ipairs(A.zones) do
+ for i,v in ipairs(A.routes) do
+  if v.lakeX then
+   local side=math.sign(v.x)
+   local anchor=V(v.lakeX-side*128,0,v.z)
+   part("Fishing pier",V(29,.72,8),anchor,wood,M.WoodPlanks,true)
+   for _,s in {-1,1} do
+    for j=-1,1 do
+     local at=anchor+V(j*12,-6,s*3.7)
+     part("Mooring post",V(.9,16,.9),at,wood,M.Wood,true)
+     part("Cap",V(1,1,1),at+V(0,8,0),gold,M.Metal)
+     if j==side then part("Pier lantern",V(.76,1.4,.76),at+V(0,9,0),gold,M.Neon) end
+    end
+   end
+  end
   local center=V(v.x,0,v.z)
   local plinth=part("Waystone_"..i,V(10,.65,10),center+V(0,.3,0),grey,M.Slate,true)
   local base=center+V(-4,3,-4)

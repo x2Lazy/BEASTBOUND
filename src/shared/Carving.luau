@@ -1,8 +1,10 @@
 -- Blender assembly records live on the client. Only the original hit box is selectable.
 local data=require(script.Parent:WaitForChild("Voxels"))
+local frontier=require(script.Parent:WaitForChild("FrontierParts"))
 local Carving={}
 function Carving.build(species,scale,base,stage,path,charm)
- local record=data.species[species]
+ local library=data.species[species] and data or frontier
+ local record=library.species[species]
  if not record then return end
  local model=Instance.new("Model")
  model.Name=species.." • Close"
@@ -25,7 +27,7 @@ function Carving.build(species,scale,base,stage,path,charm)
   pieces[p]={cf=cf,group=group}
  end
  for _,id in ipairs(record[2]) do
-  local b=data.parts[id]
+  local b=library.parts[id]
   add(b[1],palette[b[2]+1],table.unpack(b,3))
  end
  if base then

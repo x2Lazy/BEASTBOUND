@@ -17,7 +17,7 @@ local world=Instance.new("Folder");world.Name="BeastboundRuntime";world.Parent=w
 local rng=Random.new();local states={};local wild={};local spawn=workspace:FindFirstChildWhichIsA("SpawnLocation",true);local origin=spawn and spawn.Position or Vector3.zero
 local scenery=Instance.new("Folder");scenery.Name="BeastboundScenery";scenery.Parent=workspace;require(script.Parent.World).build(origin,scenery)
 local ignoreGround,ignoreWall=RaycastParams.new(),RaycastParams.new()
-ignoreWall.RespectCanCollide=true
+ignoreWall.RespectCanCollide=true;ignoreWall.IgnoreWater=true
 local function refreshFilter()
  local ignore={world}
  for _,p in ipairs(Players:GetPlayers()) do if p.Character then table.insert(ignore,p.Character) end end
@@ -131,9 +131,11 @@ local function label(r)
 end
 local fieldSlots={1,2,3,3,11,21,32,41,42,52,5,12,23,33,55}
 local campIds={1,1,1,2,3,4,5,6,6,7,2,3,4,5,7}
+local Frontier=require(script.Parent.Frontier)
 local function spawnWild(i)
  if wild[i] then return end
- local event=Kingdom.encounters[i] or Ecology.spawn(i)
+ local event
+ if i>=130 then event=Frontier.event(i) else event=Kingdom.encounters[i] or Ecology.spawn(i) end
  if i>=83 and not event then return end
  local slot=fieldSlots[i-68]
  local id=slot or i-8
@@ -289,11 +291,11 @@ local function tame(p,s,root,now)
   local sight=RaycastParams.new()
   sight.FilterType=Enum.RaycastFilterType.Exclude
   sight.FilterDescendantsInstances={world,p.Character}
-  sight.RespectCanCollide=true
+  sight.RespectCanCollide=true;sight.IgnoreWater=true
   if workspace:Raycast(root.Position,t.root.Position-root.Position,sight) then t=nil end
  end
- if not t or t.boss or #s.data.creatures>=72 or (s.r and t.hp>t.max*.3) or (not s.r and t.g.level>3) then
-  sync(p,s,#s.data.creatures>=72 and "Roster full" or "Dismiss for a beginner, or weaken a beast below 30%")
+ if not t or t.boss or #s.data.creatures>=200 or (s.r and t.hp>t.max*.3) or (not s.r and t.g.level>3) then
+  sync(p,s,#s.data.creatures>=200 and "Roster full" or "Dismiss for a beginner, or weaken a beast below 30%")
   return
  end
  if t.bondOwner or (t.calmUntil or 0)>now then sync(p,s,"This beast needs space") return end
@@ -323,7 +325,7 @@ local function respond(p,s,arg,now)
   q.round+=1
   signalRound(p,q,now,"Trust gained")
  else
-  if #s.data.creatures>=72 then release(p,s,"Roster full") return end
+  if #s.data.creatures>=200 then release(p,s,"Roster full") return end
   local t=q.t
   t.g.points=2
   t.g.slots={"Bolt","Burst","Mend","Rush"}
@@ -346,7 +348,7 @@ local function atlasState(p,s)
  remote:FireClient(p,"Atlas",{ways=s.data.ways or {},relics=s.data.relics or {}})
 end
 local function discover(p,s,pos)
- for id,v in ipairs(Atlas.zones) do
+ for id,v in ipairs(Atlas.routes) do
   if not unlocked(s,id) and (pos-Vector3.new(v.x,1,v.z)).Magnitude<=18 then
    s.data.ways=s.data.ways or {}
    s.data.ways[tostring(id)]=true
@@ -356,7 +358,7 @@ local function discover(p,s,pos)
  end
 end
 local function travel(p,s,id,now)
- if type(id)~="number" or id%1~=0 or not Atlas.zones[id] or not unlocked(s,id) then return end
+ if type(id)~="number" or id%1~=0 or not Atlas.routes[id] or not unlocked(s,id) then return end
  local engaged=false
  if s.r then
   for _,w in pairs(wild) do if w.enemy==s.r then engaged=true;break end end
@@ -366,7 +368,7 @@ local function travel(p,s,id,now)
   return
  end
  s.trip=now+4
- local v=Atlas.zones[id]
+ local v=Atlas.routes[id]
  local pos=Vector3.new(v.x,5,v.z)
  p.Character:PivotTo(CFrame.new(pos))
  if s.r then
@@ -377,7 +379,7 @@ local function travel(p,s,id,now)
  remote:FireClient(p,"Trip",true)
  sync(p,s,v.name)
 end
-for i,v in ipairs(Atlas.zones) do
+for i,v in ipairs(Atlas.routes) do
  local stone=scenery["Waystone_"..i]
  stone.Waypoint.Triggered:Connect(function(p)
   local s=states[p]
@@ -489,12 +491,14 @@ local function move(r,goal,dt,attack)
  if not attack and not r.velocity and (goal-r.position).Magnitude<.2 then return end
  local delta=flat(goal-r.position);local now=workspace:GetServerTimeNow();local speed=C.Species[r.g.species].speed*((r.slowUntil or 0)>now and .5 or 1)*((r.hasteUntil or 0)>now and 1.5 or 1);if r.pace then speed=r.pace elseif not r.owner and not r.enemy and not r.chasing then speed*=.36 end; local desired=delta.Magnitude>1.2 and delta.Unit*math.min(speed,delta.Magnitude*4) or Vector3.zero
  r.velocity=(r.velocity or Vector3.zero):Lerp(desired,1-math.exp(-10*dt));if delta.Magnitude<1.2 then r.velocity=Vector3.zero end;local step=r.velocity*dt;if step.Magnitude>delta.Magnitude then step=delta end;local pos=r.position;local yaw=r.yaw
- if step.Magnitude>.01 and not blocked(r,step.Unit*(step.Magnitude+1.1)) then local nextPos=ground(pos+step);if math.abs(nextPos.Y-pos.Y)<2 then pos=Vector3.new(nextPos.X,pos.Y+(nextPos.Y-pos.Y)*(1-math.exp(-15*dt)),nextPos.Z) end end
+ if r.role=="Water" or r.role=="Sky" then pos=Frontier.advance(r,step,dt,now)
+ elseif step.Magnitude>.01 and not blocked(r,step.Unit*(step.Magnitude+1.1)) then local nextPos=ground(pos+step);if math.abs(nextPos.Y-pos.Y)<2 then pos=Vector3.new(nextPos.X,pos.Y+(nextPos.Y-pos.Y)*(1-math.exp(-15*dt)),nextPos.Z) end end
  if attack and r.face then local f=flat(r.face-pos);if f.Magnitude>.1 then desired=f end end
  if desired.Magnitude>.1 then local target=math.atan2(-desired.X,-desired.Z);local diff=math.atan2(math.sin(target-yaw),math.cos(target-yaw));yaw+=diff*(1-math.exp(-12*dt)) end
  Rig.pose(r,pos,yaw,flat(pos-r.position).Magnitude>.01,attack,dt)
 end
 local function route(r,goal)
+ if r.role=="Water" or r.role=="Sky" then return goal end
  local time=os.clock()
  if r.clearGoal and time<(r.clearTime or 0) and (goal-r.clearGoal).Magnitude<2 then return goal end
  local delta=flat(goal-r.position);if delta.Magnitude<1 then return goal end
@@ -693,6 +697,7 @@ life=require(script.Parent.Rangers).start(context)
 local elapsed=0;local ticktime=0
 Run.Heartbeat:Connect(function(dt) elapsed+=dt;ticktime+=dt;if elapsed<.033 then return end;dt=math.min(elapsed,.2);elapsed=0;local now=workspace:GetServerTimeNow()
  refreshFilter()
+ Frontier.tick(states,wild,spawnWild,now)
  eco.tick(now)
  life.step(dt,now)
  for p,s in pairs(states) do if s.duel then continue end;local r=s.r;local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart");checkBond(p,s,now);if ticktime>=.5 and root and s.ready then discover(p,s,root.Position) end;if r and root then r.energy=math.min(100,r.energy+8*dt);if r.g.trait=="Regenerator" then r.hp=math.min(maxhp(r.g),r.hp+dt) end;local t=s.target;if s.mode=="Defend" and (not t or t.hp<=0) then for _,w in pairs(wild) do if w.enemy==r then s.target=w;break end end;t=s.target end

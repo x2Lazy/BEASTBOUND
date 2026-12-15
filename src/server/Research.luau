@@ -1,6 +1,6 @@
 -- Pure server logic. Call only on a trusted roster mutation or initial load.
 local R={}
-R.awards={{1,10},{3,20},{6,35},{12,60},{30,120},{60,240}}
+R.awards={{1,10},{3,20},{6,35},{12,60},{30,120},{60,240},{90,320},{120,400},{150,500},{180,750}}
 function R.refresh(data)
  local book=data.research or {version=1,seen={},claimed={},count=0,rations=0}
  data.research=book

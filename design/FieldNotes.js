@@ -37,6 +37,20 @@ for(const [i,rows] of [["BEASTBOUND","Play","Settings","Credits","FIELD NOTES   
  if(i===4&&k<5){let bar=box(row,"Track",160,21,264,6,ink,3);box(bar,"Gain",0,0,204,6,gold,3)}
  })
 }
-figma.viewport.scrollAndZoomIntoView([ds])
+const guide=box(pg,"The Expanse   /   Lake guide",1648,2600,1080,720,ink,24)
+label(guide,"FIELD GUIDE    /    07 OF 18",48,40,14,gold)
+label(guide,"Rimeglass Lake",48,78,36)
+label(guide,"61 – 70    /    180 SPECIES",754,90,18,dim)
+const column=box(guide,"Habitat",612,164,420,500,surface,18)
+label(column,"BOREALISK",24,40,32)
+label(column,"WATER    /    HUNTER",24,94,16,gold)
+for(let i=0;i<12;i++){const scale=box(column,"Scute",58+i*23,206+36*Math.sin(i*.54),38-i*1.55,38-i*1.55,i%3===0?gold:"79DAE4",8);scale.rotation=Math.cos(i*.54)*20}
+label(column,"Defends its stretch of water.",24,342,18,dim)
+const go=box(column,"Find lake",24,405,372,63,gold,12);label(go,"Open atlas",124,18,20,ink)
+;["Snowbell","Iceveil","Brinetooth","Borealisk","Frostgull","Rimefly","Northwind","Tuftbuck","Paleclaw","Snowram"].forEach((n,i)=>{
+ const card=box(guide,n,48+i%2*274,164+Math.floor(i/2)*104,258,84,i===3?"167C77":surface,12)
+ label(card,(i+61)+"   "+n,16,14,19);label(card,i<4?"WATER":i<7?"SKY":"SHORE",16,49,13,i===3?gold:dim)
+})
+figma.viewport.scrollAndZoomIntoView([guide])
 return [pg.id,...pg.findAll().map(x=>x.id)]
 })().then(()=>figma.closePlugin()).catch(e=>figma.closePlugin(String(e)))
