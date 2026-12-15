@@ -43,3 +43,7 @@ The field guide uses one cached image containing 180 pixel portraits. If editabl
 Lake wildlife, territorial wanderers and moonlit encounters now choose destinations from a set of terrain-aware candidates. Individuals have their own cruising speed, pauses and heading preferences. Shy animals respond to a fast approach. Social, combat and taming states keep priority.
 
 Studio checks included ten active lake species, three area transitions, 180 field guide slots, 180 preview rigs and repeatable coat variants across all species. Use tests/Tracks.spec.luau on a client with editable images available to regression-test the cache and artwork. Device and multiplayer tests remain open.
+
+## Frame time · review build
+
+Reused terrain buffers, narrowed lake searches without changing terrain samples, cached moving parts by joint and skipped wildlife ranking when every nearby creature qualifies. Batched grass movement and removed orphan tree decorations on stream-out. Hidden map markers skip position updates. Added a full-detail frame probe and terrain comparison test. See [measurements](performance.md) for the remaining 60 FPS gap. No graphics presets changed.

@@ -9,28 +9,44 @@ local light=game.Players.LocalPlayer:GetAttribute("ReducedFX")==true
 local Carving=require(RS:WaitForChild("BeastboundShared"):WaitForChild("Carving"))
 local detailFolder=Instance.new("Folder",workspace)
 detailFolder.Name="LocalWildlife"
+-- Compile each motion group once, keeping matching arrays of parts and rest poses.
+local function indexRig(parts)
+ local groups={}
+ for part,v in parts do
+  local key=v.group or "body"
+  local group=groups[key]
+  if not group then group={parts={},rest={}};groups[key]=group end
+  table.insert(group.parts,part);table.insert(group.rest,v.cf)
+ end
+ return groups
+end
 local function drop(r)
  if not r.detail then return end
- r.detail:Destroy();r.detail=nil;r.full=nil;r.elapsed=.25;r.lastFar=nil
+ r.detail:Destroy();r.detail=nil;r.full=nil;r.fullGroups=nil;r.elapsed=.25;r.lastFar=nil
  for p in pairs(r.parts) do if p.Parent then p.LocalTransparencyModifier=0 end end
 end
 -- Rank in batches and admit one new assembly per frame to bound creation work.
 local function rank(camera)
- local candidates={}
  local full=game.Players.LocalPlayer:GetAttribute("FullWildlife")
  local radius=full and (light and 135 or 245) or light and 24 or 48
+ local eye=camera.CFrame.Position
+ local candidates={}
  for m,r in pairs(rigs) do
   r.want=false
   if not m.Parent or m:GetAttribute("Ranger") then continue end
-  local d=(r.root.Position-camera.CFrame.Position).Magnitude
-  if d<radius+(r.detail and 9 or 0) then
+  local d=(r.root.Position-eye).Magnitude
+  if full then
+   r.want=d<radius+(r.detail and 9 or 0)
+  elseif d<radius+(r.detail and 9 or 0) then
    local _,visible=camera:WorldToViewportPoint(r.root.Position)
    r.score=d-(r.detail and 6 or 0)+(visible and 0 or 22)
    table.insert(candidates,r)
   end
  end
- table.sort(candidates,function(a,b) return a.score<b.score end)
- for i=1,math.min(full and #candidates or light and 2 or 6,#candidates) do candidates[i].want=true end
+ if not full then
+  table.sort(candidates,function(a,b) return a.score<b.score end)
+  for i=1,math.min(light and 2 or 6,#candidates) do candidates[i].want=true end
+ end
  for _,r in pairs(rigs) do if not r.want then drop(r) end end
 end
 local frameCost=1/60
@@ -41,12 +57,22 @@ player:GetAttributeChangedSignal("ReducedFX"):Connect(function()
  game.Lighting.GlobalShadows=not light and originalShadows
 end)
 local function register(m)
- if not m:IsA("Model") or not m:GetAttribute("CreatureRig") then return end
- local root=m:WaitForChild("Root",5);if not root then return end
+ if rigs[m] or not m:IsA("Model") or not m:GetAttribute("CreatureRig") then return end
+ local root=m:WaitForChild("Root",5);if not root or not m.Parent or rigs[m] then return end
  local r={form=m:GetAttribute("Form"),root=root,cf=root.CFrame,parts={},phase=0,speed=0,scale=m:GetAttribute("Scale") or 1};rigs[m]=r
- local function add(p) if p:IsA("BasePart") and p:GetAttribute("Rest") then if r.full or r.hidden then p.LocalTransparencyModifier=1 end;r.parts[p]={cf=p:GetAttribute("Rest"),group=p:GetAttribute("Group")} end end
- for _,p in ipairs(m:GetChildren()) do add(p) end;m.ChildAdded:Connect(add)
+ local function add(p) if p:IsA("BasePart") and p:GetAttribute("Rest") then if r.full or r.hidden then p.LocalTransparencyModifier=1 end;r.proxyGroups=nil;r.parts[p]={cf=p:GetAttribute("Rest"),group=p:GetAttribute("Group")} end end
+ for _,p in ipairs(m:GetChildren()) do add(p) end
+ r.add=m.ChildAdded:Connect(add)
+ r.remove=m.ChildRemoved:Connect(function(p)
+  if r.parts[p] then r.parts[p]=nil;r.proxyGroups=nil end
+ end)
 end
+world.ChildRemoved:Connect(function(m)
+ local r=rigs[m]
+ if not r then return end
+ r.add:Disconnect();r.remove:Disconnect()
+ drop(r);rigs[m]=nil
+end)
 world.ChildAdded:Connect(function(m) task.spawn(register,m) end);for _,m in ipairs(world:GetChildren()) do task.spawn(register,m) end
 -- Keep plate ownership on the server. Cull overlapping labels only on this client.
 local selected
@@ -87,11 +113,12 @@ Run.RenderStepped:Connect(function(dt)
  local now=workspace:GetServerTimeNow()
  if now>=nextPlate then nextPlate=now+.14;plates(camera);rank(camera) end
  local installed=false
+ local eye=camera.CFrame.Position
+ local screen=camera.ViewportSize
  dt=math.min(dt,.1)
  for m,r in pairs(rigs) do
   if not m.Parent then drop(r);rigs[m]=nil;continue end
-  local target=r.root.CFrame;local old=r.cf.Position
-  local distance=(target.Position-camera.CFrame.Position).Magnitude
+  local distance=(r.root.Position-eye).Magnitude
   if distance>(light and 135 or 245) then
    drop(r);r.want=false
    if not r.hidden then
@@ -103,9 +130,10 @@ Run.RenderStepped:Connect(function(dt)
    r.hidden=false;r.elapsed=.25;r.lastFar=nil
    for p in pairs(r.parts) do if p.Parent then p.LocalTransparencyModifier=0 end end
   end
+  local target=r.root.CFrame;local old=r.cf.Position
   if distance>38 then
    local pixel=camera:WorldToViewportPoint(target.Position)
-   local size=camera.ViewportSize
+   local size=screen
    if pixel.Z<0 or pixel.X< -100 or pixel.Y< -100 or pixel.X>size.X+100 or pixel.Y>size.Y+100 then
     r.elapsed=.25;continue
    end
@@ -116,6 +144,7 @@ Run.RenderStepped:Connect(function(dt)
    r.detail,r.full=Carving.build(m.Name,r.scale,m:GetAttribute("CoatOverride"),m:GetAttribute("Stage"),m:GetAttribute("Path"),r.charm,m:GetAttribute("CoatSeed"))
    if r.full then
     for p in pairs(r.parts) do if p.Parent then p.LocalTransparencyModifier=1 end end
+    r.fullGroups=indexRig(r.full)
     r.detail.Parent=detailFolder;r.elapsed=.25;installed=true
    end
   end
@@ -202,7 +231,7 @@ Run.RenderStepped:Connect(function(dt)
   end
   local breath=math.sin(os.clock()*(m.Name=="Bear" and 1.6 or 2.4)+sc)
   local bob=(math.sin(r.phase*2)*.066*gait+breath*.038*(1-gait)+rise)*sc
-  local recoil=math.clamp(1-(workspace:GetServerTimeNow()-(m:GetAttribute("HitAt") or -10))/.24,0,1)
+  local recoil=math.clamp(1-(now-(m:GetAttribute("HitAt") or -10))/.24,0,1)
   local activity=m:GetAttribute("Activity")
   local down=activity=="Sleeping" and .8 or (activity=="Drinking" or activity=="Foraging" or activity=="Feeding") and .52 or 0
   r.down=(r.down or 0)+(down-(r.down or 0))*math.min(dt*5,1)
@@ -211,13 +240,9 @@ Run.RenderStepped:Connect(function(dt)
    base*=CFrame.new(0,pose[1]*sc,0)*CFrame.Angles(0,0,pose[3]*.35)
   elseif activity=="Sleeping" then base*=CFrame.new(0,-.62*sc,0)*CFrame.Angles(0,0,.14) end
   local chest=CFrame.new(0,bob,recoil*.24*sc)*CFrame.Angles(rise*.3,twist,.035*math.cos(r.phase)*gait)
-  local active=r.full or r.parts
-  local joints=r.joints or {};r.joints=joints;table.clear(joints)
-  for p,v in pairs(active) do if not p.Parent then active[p]=nil;continue end
-   if joints[v.group] then
-    table.insert(bodies,p);table.insert(transforms,joints[v.group]*v.cf);continue
-   end
-   local g=v.group;local off=chest
+  if not r.fullGroups and not r.proxyGroups then r.proxyGroups=indexRig(r.parts) end
+  for g,group in r.fullGroups or r.proxyGroups do
+   local off=chest
    if g=="head" or g=="eyes" or g=="ears" or g=="jaw" then local pivot=Vector3.new(0,2.6,-1.3)*sc;off*=CFrame.new(pivot)*CFrame.Angles((pose and -pose[2] or -r.down-strike*.48)+math.sin(r.phase)*.06*gait+breath*.03,.11*math.sin(os.clock()*1.3)*(1-gait),recoil*.13)*CFrame.new(-pivot)
     if g=="jaw" then
      local hinge=CFrame.new(0,2.45*sc,-2*sc)
@@ -264,8 +289,12 @@ Run.RenderStepped:Connect(function(dt)
      off=CFrame.new(0,lift-drop,0)*CFrame.new(pivot)*CFrame.Angles(swing+brace,0,0)*CFrame.new(-pivot)
     end
    end
-   joints[g or "body"]=base*off
-   table.insert(bodies,p);table.insert(transforms,joints[g or "body"]*v.cf)
+   local cf=base*off
+   local n=#bodies
+   local rest=group.rest
+   for i,p in ipairs(group.parts) do
+    bodies[n+i]=p;transforms[n+i]=cf*rest[i]
+   end
   end
  end
  if #bodies>0 then workspace:BulkMoveTo(bodies,transforms,Enum.BulkMoveMode.FireCFrameChanged) end

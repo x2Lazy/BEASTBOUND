@@ -378,7 +378,15 @@ game:GetService("RunService").RenderStepped:Connect(function(dt)
   if not m.Parent then pair[1]:Destroy();pair[2]:Destroy();actors[m]=nil
   elseif m.PrimaryPart then
    local here=m.PrimaryPart.Position
-   pair[1].Position=coords(here.X,here.Z);pair[2].Position=pair[1].Position
+   -- A hidden atlas does not need to invalidate its entire canvas per ranger.
+   local onMap=overlay.Visible
+   local localView=mini.Visible and math.abs(here.X-pos.X)<180 and math.abs(here.Z-pos.Y)<180
+   pair[2].Visible=localView
+   if onMap or localView then
+    local point=coords(here.X,here.Z)
+    if onMap then pair[1].Position=point end
+    if localView then pair[2].Position=point end
+   end
    if objective and objective.ready and objective.id==m:GetAttribute("Ranger") then goal=V(here.X,here.Z) end
   end
  end

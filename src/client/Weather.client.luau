@@ -28,6 +28,7 @@ for i=1,112 do
  blades[i]={p=p}
 end
 local timer,check=0,0
+local plants,poses={},{}
 game:GetService("RunService").Heartbeat:Connect(function(dt)
  timer+=dt
  if timer<.055 then return end
@@ -46,6 +47,7 @@ game:GetService("RunService").Heartbeat:Connect(function(dt)
   cast.FilterDescendantsInstances={player.Character};cast.RespectCanCollide=true
   drops.Enabled=wet and not workspace:Raycast(pos,Vector3.yAxis*31,cast)
  end
+ table.clear(plants);table.clear(poses)
  for i,b in ipairs(blades) do
   if reduced and i>32 then
    if b.base then b.base=nil;b.p.Transparency=1 end
@@ -59,9 +61,11 @@ game:GetService("RunService").Heartbeat:Connect(function(dt)
   end
   if b.p.Transparency==0 then
    local sway=math.sin(now*2.8+b.base.X*.2+b.base.Z*.26)*(wet and .4 or .18)
-   b.p.CFrame=CFrame.new(b.base)*CFrame.Angles(.13*math.sin(i),0,.15+sway)*CFrame.new(0,b.p.Size.Y*.5,0)
+   plants[#plants+1]=b.p
+   poses[#poses+1]=CFrame.new(b.base)*CFrame.Angles(.13*math.sin(i),0,.15+sway)*CFrame.new(0,b.p.Size.Y*.5,0)
   end
  end
+ if #plants>0 then workspace:BulkMoveTo(plants,poses,Enum.BulkMoveMode.FireCFrameChanged) end
 end)
 
 -- Synchronized meteor showers above the open sky. Suppress them beneath the map.
