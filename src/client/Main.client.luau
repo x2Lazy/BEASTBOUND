@@ -588,8 +588,8 @@ local function guide()
  for i=1,10 do
   local id=(region-2)*10+i
   local def=B.list[id]
-  local x,y=.01+(i-1)%2*.267,.15+math.floor((i-1)/2)*.133
-  local tile=button(content,'',UDim2.fromScale(.253,.116),UDim2.fromScale(x,y),function() index=id;rebuild() end,index==id and Color3.fromHex("167C77") or card:Lerp(def.coat,.22))
+  local x,y=.01+(i-1)%2*.267,.15+math.floor((i-1)/2)*.121
+  local tile=button(content,'',UDim2.fromScale(.253,.104),UDim2.fromScale(x,y),function() index=id;rebuild() end,index==id and Color3.fromHex("167C77") or card:Lerp(def.coat,.22))
   local mark=owned[def.name] and "Crown" or ({"Leaf","Rush","Ice","Bolt"})[def.temper+1]
   if not Art.add(tile,mark,UDim2.fromScale(.027,.14),UDim2.fromScale(.18,.72)) then
    F.line(tile,UDim2.fromScale(.1,.5),UDim2.fromOffset(8,8),owned[def.name] and gold or def.coat,0,45)
@@ -599,6 +599,14 @@ local function guide()
   field(tile,owned[def.name] and 'BONDED' or B.disposition(def),.21,.59,.76,.31,frost,12)
  end
  local def=B.list[index]
+ local research=state.research
+ if research then
+  local title=research.goal and (research.count.." / "..research.goal.."  •  +"..research.reward.." crowns") or "Research complete"
+  field(content,title,.01,.766,.245,.048,gold,14)
+  button(content,"Rations "..research.rations.." / 3   "..(research.enabled and "On" or "Off"),UDim2.fromScale(.247,.051),UDim2.fromScale(.28,.765),function()
+   send("Rations",not research.enabled)
+  end)
+ end
  local stand=frame(content,UDim2.fromScale(.432,.425),UDim2.fromScale(.559,.12),ink:Lerp(def.coat,.21))
  F.trim(stand,def.coat);edge(stand,def.coat)
  for _,d in ipairs({.64,.8}) do
@@ -770,7 +778,7 @@ local function showBond(data)
  bar.Visible=false
  notice.Visible=false
  challenge.Visible=true
- trialTitle.Text=string.upper(data.species)..'    /    TRUST '..data.round..' OF 3    /    STRESS '..data.stress..' OF 2'
+ trialTitle.Text=string.upper(data.species)..'    /    TRUST '..data.round..' OF 3    /    STRESS '..data.stress..' OF '..(data.limit or 2)
 end
 local function trial(now)
  local q=bond
@@ -782,7 +790,7 @@ local function trial(now)
  for i,b in ipairs(beats) do b.BackgroundColor3=q.ready and i<q.step and sea or not q.ready and i==index and gold or rim end
  if activeCue and q.played~=index then q.played=index;cueSound:Fire(activeCue) end
  cue.TextColor3=activeCue and tints[activeCue] or Color3.new(1,1,1)
- if index<1 then cue.Text=q.result;guide.Text='Memorize the calls. Repeat them in order.'
+ if index<1 then cue.Text=q.result;guide.Text=q.limit==3 and 'Calming ration used  •  One extra mistake allowed' or 'Memorize the calls. Repeat them in order.'
  elseif index<=count then
   cue.Text=activeCue and actions[activeCue] or '·'
   guide.Text='WATCH     '..index..'  /  '..count
@@ -935,7 +943,7 @@ local jobTitle=field(tracking,'',.11,.07,.85,.27,gold,13)
 local jobBody=field(tracking,'',.04,.37,.92,.55,frost,14)
 local taskActive=false
 local signature=''
-remote.OnClientEvent:Connect(function(kind,s)
+remote.OnClientEvent:Connect(function(kind,s,book)
  if kind=='Market' then market(s);return end
  if kind=='Tactic' then notify(s);return end
  if kind=='FieldTask' then
@@ -952,16 +960,17 @@ remote.OnClientEvent:Connect(function(kind,s)
   if bond and s.token==bond.token then bond.step=s.step;bond.waiting=nil end
   return
  elseif kind=='BondEnd' then
+  if state and book then state.research=book end
   bond=nil;challenge.Visible=false;notice.Visible=true;bar.Visible=true;hud.Visible=true;notify(s);return
  elseif kind=='Warning' then warnPlayer(s);return
  elseif kind=='SkillCue' then notify(s.species..'   /   '..s.text);return
  elseif kind~='State' then return end
  if not s.creatures then
   if not state then send('Sync');return end
-  s.creatures=state.creatures
+  s.creatures=state.creatures;s.research=state.research
   if s.creatures[s.active] then s.creatures[s.active].mastery=s.mastery end
  end
- if state and state.active~=s.active then inspected=nil end;state=s;local g=active();updateHud(s,g);if s.message then notify(s.message) end;local sig=g and (tostring(s.active)..':'..tostring(g.charm)..':'..#s.creatures..':'..g.points..':'..g.level..':'..g.xp..':'..tostring(g.path)..':'..tostring(s.summoned)..':'..tostring((s.lockUntil or 0)>workspace:GetServerTimeNow())..':'..table.concat(slots(),',')) or 'empty';if sig~=signature then signature=sig;if panel.Visible then rebuild() end elseif preview and preview.info and g and (not inspected or inspected==s.active) and preview.mastery~=(g.mastery or 0) then preview.mastery=g.mastery or 0;preview.info.Text=string.format('%d skill points     •     %d mastery',g.points,preview.mastery) end end)
+ if state and state.active~=s.active then inspected=nil end;state=s;local g=active();updateHud(s,g);if s.message then notify(s.message) end;local sig=g and (tostring(s.research and s.research.enabled)..':'..tostring(s.active)..':'..tostring(g.charm)..':'..#s.creatures..':'..g.points..':'..g.level..':'..g.xp..':'..tostring(g.path)..':'..tostring(s.summoned)..':'..tostring((s.lockUntil or 0)>workspace:GetServerTimeNow())..':'..table.concat(slots(),',')) or 'empty';if sig~=signature then signature=sig;if panel.Visible then rebuild() end elseif preview and preview.info and g and (not inspected or inspected==s.active) and preview.mastery~=(g.mastery or 0) then preview.mastery=g.mastery or 0;preview.info.Text=string.format('%d skill points     •     %d mastery',g.points,preview.mastery) end end)
 local mouse=P:GetMouse();mouse.Button1Down:Connect(function() if gui:GetAttribute("Welcome") or gui:GetAttribute("Pack") or conversation.Visible or bond or panel.Visible or gui:GetAttribute("MapOpen") then return end;local m=mouse.Target and mouse.Target:FindFirstAncestorOfClass('Model');if m and m:GetAttribute('WildIndex') then selected=m:GetAttribute('WildIndex');notify('Target: '..m.Name) end end)
 Input.InputBegan:Connect(function(i,processed) if processed or gui:GetAttribute("Welcome") or gui:GetAttribute("Pack") or conversation.Visible or gui:GetAttribute("MapOpen") then return end;local k=i.KeyCode.Name;if bond then
   if k=='B' then send('CancelBond') end
