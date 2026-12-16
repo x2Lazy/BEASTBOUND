@@ -65,7 +65,7 @@ function C.button(p,s,x,y,w,h,fn,primary)
 end
 function C.mount(gui,remote)
  local layer=Instance.new("ScreenGui")
- layer.Name="FieldNotes";layer.DisplayOrder=25;layer.ResetOnSpawn=false
+ layer.ClipToDeviceSafeArea=false;layer.Name="FieldNotes";layer.DisplayOrder=25;layer.ResetOnSpawn=false
  layer.ScreenInsets=Enum.ScreenInsets.CoreUISafeInsets;layer.Parent=gui.Parent
  local menu=C.button(layer,"Menu",.46,.012,.08,.06,function() C.pause() end)
  local root=Instance.new("TextButton",layer)

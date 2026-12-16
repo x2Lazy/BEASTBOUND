@@ -134,7 +134,7 @@ local messageId=0
 local function notify(message)
  messageId+=1
  local id=messageId
- notice.Text=message
+ notice.Text=(gui.AbsoluteSize.X>=1050 and string.match(message,"^Formation summoned")) and "" or message
  task.delay(4,function() if id==messageId then notice.Text='' end end)
 end
 local bar=frame(gui,UDim2.new(.86,0,0,112),UDim2.new(.5,0,1,-12),ink)
@@ -752,7 +752,14 @@ local function layout()
    obj.Position=UDim2.new(1,-5-slot*(width+7),0,row and math.ceil(174*scale.Scale)+20 or 11)
   end
  end
- notice.Position=UDim2.new(.26,0,0,math.ceil(174*scale.Scale)+(narrow and 60 or 18))
+ if size.X>=1050 then
+  local width=math.min(512,size.X-735)
+  notice.Size=UDim2.fromOffset(width,25)
+  notice.Position=UDim2.new(.5,-width/2,0,math.max(66,math.ceil(size.Y*.08)))
+ else
+  notice.Size=UDim2.new(.48,0,0,25)
+  notice.Position=UDim2.new(.26,0,0,math.ceil(174*scale.Scale)+(narrow and 60 or 18))
+ end
 end
 gui:GetPropertyChangedSignal('AbsoluteSize'):Connect(layout)
 layout()

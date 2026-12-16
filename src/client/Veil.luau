@@ -97,7 +97,7 @@ function Veil.open(pos,sc,color,element,rare)
  smoke:Emit(small and 3 or 14)
  local shafts={}
  if not small then
-  for i=1,9 do
+  for i=1,5 do
    local a=i*2.39996
    local rod=anchor(C(pos+V(math.cos(a),0,math.sin(a))*radius*.74),1.7)
    rod.Material=Enum.Material.Neon;rod.Color=i%2==0 and cyan or iris
@@ -115,7 +115,7 @@ function Veil.open(pos,sc,color,element,rare)
    local phase=math.clamp((t-.2-.043*i)/.76,0,1)
    local h=math.max(.02,math.sin(phase*math.pi)*radius*(.57+i%4*.42))
    rod.Transparency=.2+.8*math.abs(phase*2-1)
-   rod.Size=V(.046,h,.046)
+   rod.Size=V(.024,h,.024)
    rod.CFrame=C(rod.Position.X,pos.Y+h*.5+phase^3*radius,rod.Position.Z)
   end
  end
@@ -144,7 +144,7 @@ function Veil.motion(r,m,age,wind,action,elapsed,reaction,color)
  local sc=r.scale
  local cf=r.cf
  local stamp=m:GetAttribute("AttackAt")
- if stamp and stamp~=r.slash and wind>0 and age>=wind-.085 and age<wind+.16 then
+ if (action=="Bite" or action=="Cast" or action=="Ultimate") and stamp and stamp~=r.slash and wind>0 and age>=wind-.085 and age<wind+.16 then
   r.slash=stamp
   local kind=action=="Cast" and m:GetAttribute("CastKind")
   if kind=="heal" or kind=="cleanse" or kind=="energy" or kind=="shield" or kind=="reflect" then

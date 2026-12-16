@@ -79,3 +79,16 @@ Vault references include Cookbook - Data and Saving and Session Locking and Prof
 Studio checks used a temporary in-memory profile. The tests covered 180 move definitions, six elemental pairings, 60 formation slots, invalid targets, all seven cast families, reduced effects and cleanup. Single-player combat demonstrated damage to an unaccompanied player, a lead and allies, Plasma and Storm roots, contextual warnings and formation persistence in the serialized test profile. An existing asset type warning for 203785492 remains. Mobile, multiplayer, long-session performance, full world inspection and individual visual review of every species remain open. No live data or publication.
 
 Vault references include Replicating VFX - Server Validates, Clients Render and Genre Playbook - Zombie and Wave Survival Co-op.
+
+## v0.413 • Moonrise
+
+- Added attack poses timed to server contact, asymmetric dives, dodge compression and recovery, rising summon poses and delayed jaw, wing and tail movement. The 180 species share seven attack families.
+- Added counter-rotating summon ribbons, secondary ground waves, an animated mouth origin, a bright beam core with orbiting filaments and a three-stage ultimate. One lighting envelope limits overlapping foreground effects. Reduced effects bypasses the new light jobs.
+- Replaced the sunset with an aurora, snowy ridges, lake reflections and layered pines. Moved wide-screen messages above the summon area.
+- Measured 5,420 decoded frames from seven private clips. Used selected visual sequences to compare anticipation, beam duration, brightness peaks and residual motion. No footage or reference frames are included.
+
+The timing follows the vault note Markers and Events. Design references include [Riot on effect readability](https://www.riotgames.com/it/artedu/visual-effects), [AnimSchool on overlapping action](https://blog.animschool.edu/2024/04/19/follow-through-and-overlap-animation-tips/) and [Roblox on rendering costs](https://create.roblox.com/docs/performance-optimization/improve).
+
+Studio tests sampled 40,401 active poses, including direction checks for 37 diving species. A single-player session with an in-memory profile exercised a five-member formation, Skyfire, Plasma, and a hostile Fangrush. Seven attack families ran in the isolated effects test. Mobile, multiplayer, sustained frame rate and individual visual inspection of all 180 species remain open.
+
+A charged ultimate fired and consumed the test charge. Reduced summoning used one effect. After settling, the isolated attack folder and Lightwork were empty, and Twilight was disabled.

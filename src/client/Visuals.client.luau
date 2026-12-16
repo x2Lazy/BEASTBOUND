@@ -5,6 +5,7 @@ local Debris=game:GetService("Debris")
 local world=workspace:WaitForChild("BeastboundRuntime")
 local choreograph=require(script.Parent.Choreography)
 local Resonance=require(script.Parent.Resonance)
+local performancePose=require(script.Parent.PerformancePose)
 local Veil=require(script.Parent.Veil)
 local colors=require(RS.BeastboundShared.Config).Colors
 local rigs={}
@@ -19,6 +20,13 @@ local function indexRig(parts)
   local key=v.group or "body"
   local group=groups[key]
   if not group then group={parts={},rest={}};groups[key]=group end
+  if key=="head" or key=="jaw" then
+   local nose=v.cf.Position.Z-part.Size.Z*.5
+   if not group.front or nose<group.front then
+    group.front=nose
+    group.socket=Vector3.new(0,v.cf.Position.Y,nose)
+   end
+  end
   table.insert(group.parts,part);table.insert(group.rest,v.cf)
  end
  return groups
@@ -206,13 +214,7 @@ Run.RenderStepped:Connect(function(dt)
   end
   if elapsed>=0 and elapsed<2 then
    if reaction=="Dodge" then
-    local t=math.clamp(elapsed/.52,0,1)
-    local side=m:GetAttribute("DodgeSide") or 1
-    local leap=math.sin(math.pi*t)
-    local tuck=math.sin(2*math.pi*t)
-    local land=math.sin(math.pi*math.clamp((t-.72)/.28,0,1))
-    gait*=1-leap
-    base*=CFrame.new(side*tuck*.28*sc,(leap^2*1.14-.24*land)*sc,0)*CFrame.Angles(.19*tuck,.27*leap*side,-side*(.74*leap-.24*land))
+    gait*=1-math.sin(math.pi*math.clamp(elapsed/.52,0,1))
    elseif reaction=="Guard" or reaction=="Counter" then
     local t=math.clamp(elapsed/(reaction=="Guard" and 1.85 or .59),0,1)
     local brace=math.sin(t*math.pi)^.44
@@ -224,38 +226,15 @@ Run.RenderStepped:Connect(function(dt)
   end
   local wind=m:GetAttribute("Windup") or .31
   local action=m:GetAttribute("MoveName")
-  local accent=Resonance.cast(r,m,age,wind,action,color)
-  if accent then base*=accent end
-  Veil.motion(r,m,age,wind,action,elapsed,reaction,color)
-  local charge,twist,rise=0,0,0
-  if wind>0 and age>=0 and age<wind+.38 then
-   local phase=math.min(1,age/wind)
-   charge=math.sin(math.pi*math.min(1,phase/.99))^2
-   local hit=math.clamp((age-wind+.13)/.13,0,1)
-   local recovery=math.clamp((age-wind)/.38,0,1)
-   strike=-.36*charge+hit*hit*(3-2*hit)*(.5+.5*math.cos(recovery*math.pi))
-   if action=="Bear" then rise=charge*.43-strike*.16
-   elseif action=="Wolf" then rise=-charge*.21+strike*.17
-   elseif action=="Fox" then twist=.44*charge-.21*strike;rise=.13*strike
-   elseif action=="Cast" then rise=.15*charge end
-   shift=strike*(m.Name=="Bear" and .43 or m.Name=="Fox" and .76 or .69)
-   local aim=m:GetAttribute("Aim")
-   if aim and action=="Wolf" then
-    local delta=(aim-r.cf.Position)*Vector3.new(1,0,1)
-    if delta.Magnitude>.2 then
-     local leap=math.clamp((age-wind+.25)/.25,0,1)
-     local back=math.clamp((age-wind)/.38,0,1)
-     local stride=leap*(1-back)
-     base+=delta.Unit*math.clamp(delta.Magnitude-3.3,0,7)*stride+Vector3.yAxis*math.sin(stride*math.pi)*.85
-    end
-   end
-   local sweep=action=="Fox" and -1 or 1
-   local follow=math.sin(math.pi*recovery)*(1-recovery)
-   local heavy=action=="Bear" or action=="Ultimate"
-   base*=CFrame.new(0,(-.16*charge+.14*follow)*sc,-shift*sc)
-    *CFrame.Angles((heavy and .36 or .17)*charge-.21*strike+.13*follow,
-    sweep*(.24*charge-.28*strike+.17*follow),sweep*(.12*charge-.16*strike))
+  local motion=performancePose(r,m,age,wind,action,elapsed,reaction,arrival,m:GetAttribute("Aim"))
+  local twist,rise=0,0
+  if motion then
+   base*=motion.root
+   shift=motion.slide
+   strike=motion.jaw
+   if not flying then gait*=1-math.clamp(motion.tuck,0,1) end
   end
+  Veil.motion(r,m,age,wind,action,elapsed,reaction,color)
   local breath=math.sin(os.clock()*(m.Name=="Bear" and 1.6 or 2.4)+sc)
   local bob=(math.sin(r.phase*2)*.066*gait+breath*.038*(1-gait)+rise)*sc
   local recoil=math.clamp(1-(now-(m:GetAttribute("HitAt") or -10))/.24,0,1)
@@ -270,12 +249,15 @@ Run.RenderStepped:Connect(function(dt)
   bob-=land*.31*sc
   local chest=CFrame.new(0,bob,recoil*.24*sc)*CFrame.Angles(rise*.3,twist,.035*math.cos(r.phase)*gait)
   if not r.fullGroups and not r.proxyGroups then r.proxyGroups=indexRig(r.parts) end
-  for g,group in r.fullGroups or r.proxyGroups do
+  local groups=r.fullGroups or r.proxyGroups
+  local jaw=groups.jaw or groups.head
+  r.socket=nil
+  for g,group in groups do
    local off=chest
-   if g=="head" or g=="eyes" or g=="ears" or g=="jaw" then local pivot=Vector3.new(0,2.6,-1.3)*sc;off*=CFrame.new(pivot)*CFrame.Angles((pose and -pose[2] or -r.down-strike*.48)+math.sin(r.phase)*.06*gait+breath*.03,.11*math.sin(os.clock()*1.3)*(1-gait),recoil*.13)*CFrame.new(-pivot)
+   if g=="head" or g=="eyes" or g=="ears" or g=="jaw" then local pivot=Vector3.new(0,2.6,-1.3)*sc;off*=CFrame.new(pivot)*CFrame.Angles((motion and motion.neck or pose and -pose[2] or -r.down-strike*.48)+math.sin(r.phase)*.06*gait+breath*.03,.11*math.sin(os.clock()*1.3)*(1-gait),recoil*.13)*CFrame.new(-pivot)
     if g=="jaw" then
      local hinge=CFrame.new(0,2.45*sc,-2*sc)
-     off*=hinge*CFrame.Angles(-pose[4],0,0)*hinge:Inverse()
+     off*=hinge*CFrame.Angles(-(motion and motion.jaw or pose and pose[4] or 0),0,0)*hinge:Inverse()
     elseif g=="eyes" then
      local blink=activity=="Sleeping" or (now+sc*4)%4.4<.13
      if blink then off*=CFrame.new(0,0,.49*sc) end
@@ -285,13 +267,14 @@ Run.RenderStepped:Connect(function(dt)
     end
    elseif g and g:sub(1,4)=="coil" then
     local j=tonumber(g:sub(5))
-    off*=CFrame.new(math.sin(now*3-j*.52)*sc*.115*j,math.sin(now*2-j*.28)*sc*.09,0)
-   elseif g=="tail" then local pivot=Vector3.new(0,2,1.8)*sc;off*=CFrame.new(pivot)*CFrame.Angles(0,math.sin(os.clock()*2+r.phase*.3)*(m.Name=="Fox" and .42 or .2),0)*CFrame.new(-pivot)
+    local drag=motion and motion.sway*math.sin(j*.39)*math.min(j,5)*.43 or 0
+    off*=CFrame.new((math.sin(now*3-j*.52)*.115*j+drag)*sc,math.sin(now*2-j*.28)*sc*.09,0)*CFrame.Angles(0,drag*.14,0)
+   elseif g=="tail" then local pivot=Vector3.new(0,2,1.8)*sc;off*=CFrame.new(pivot)*CFrame.Angles(0,math.sin(os.clock()*2+r.phase*.3)*(m.Name=="Fox" and .42 or .2)+(motion and motion.sway or 0),0)*CFrame.new(-pivot)
    elseif g and g:sub(1,4)=="wing" then
     local side=tonumber(g:sub(5))
     local pivot=CFrame.new(.78*side*sc,2.48*sc,0)
     local flap=flying and (.09+amp*math.cos(beat)) or breath*.12+math.sin(os.clock()*10)*gait*.52
-    off*=pivot*CFrame.Angles(0,flying and side*.18*math.sin(beat)*amp or 0,side*flap)*pivot:Inverse()
+    off*=pivot*CFrame.Angles(0,flying and side*.18*math.sin(beat)*amp or 0,side*(flap+(motion and motion.wing or 0)))*pivot:Inverse()
    elseif g and g:sub(1,3)=="arm" then
     local side=tonumber(g:sub(4))
     local mood=m:GetAttribute("Mood")
@@ -311,20 +294,26 @@ Run.RenderStepped:Connect(function(dt)
      elseif r.speed>10 and not m:GetAttribute("Ranger") then phase=r.phase+(z>0 and math.pi or 0)+x*.47 end
      local swing=pose and pose[5]*(x*z>0 and -1 or 1) or math.sin(phase)*.56*gait
      if flying then swing=-1.04+.09*math.sin(beat-.7)*amp end
+     if motion and not flying then
+      swing=math.sin(phase)*.4*gait+motion.tuck*(z<0 and -.89 or .46)
+     end
      local lift=(math.max(0,math.cos(phase))*.29*gait+(z<0 and math.max(0,rise)*1.2 or 0))*sc
      -- Counter the body's forward travel around the hip, keeping grounded paws fixed.
-     local brace=flying and 0 or -math.asin(math.clamp(shift/1.62,-1,1))
+     if motion then lift+=math.max(0,motion.tuck)*sc*(z<0 and .55 or .22) end
+     local brace=(flying or motion and motion.air) and 0 or -math.asin(math.clamp(shift/1.62,-1,1))
      local drop=1.62*(1-math.cos(brace))*sc
      off=CFrame.new(0,lift-drop,0)*CFrame.new(pivot)*CFrame.Angles(swing+brace,0,0)*CFrame.new(-pivot)
     end
    end
    local cf=base*off
+   if group==jaw and group.socket then r.socket=cf*group.socket end
    local n=#bodies
    local rest=group.rest
    for i,p in ipairs(group.parts) do
     bodies[n+i]=p;transforms[n+i]=cf*rest[i]
    end
   end
+  Resonance.cast(r,m,age,wind,action,color)
  end
  if #bodies>0 then workspace:BulkMoveTo(bodies,transforms,Enum.BulkMoveMode.FireCFrameChanged) end
 end)
@@ -479,36 +468,7 @@ RS:WaitForChild("BeastboundCommand").OnClientEvent:Connect(function(kind,data)
   if not data.source or not data.aim or not data.source.Parent or not data.aim.Parent then return end
   local origin=data.source.Position
   if (workspace.CurrentCamera.CFrame.Position-origin).Magnitude>145 then return end
-  for i=1,9 do
-   local a=i*math.pi*2/9
-   local shard=piece(Vector3.new(.35,.96,.35),CFrame.new(origin+Vector3.new(math.cos(a)*5,1,math.sin(a)*5)),data.color)
-   Tween:Create(shard,TweenInfo.new(.46,Enum.EasingStyle.Quad,Enum.EasingDirection.In),{Position=origin+Vector3.yAxis*3}):Play()
-   Debris:AddItem(shard,.5)
-  end
-  task.delay(.48,function()
-   if not data.aim.Parent then return end
-   local dest=data.aim.Position
-   arc(origin+Vector3.yAxis*3,dest,data.color)
-   task.delay(.28,function()
-    flare(dest,data.color,11,data.element)
-    if light then return end
-    for i=1,3 do
-     local spin=CFrame.Angles(0,i*2.09,0)
-     local last
-     for j=0,12 do
-      local t=j/12
-      local pt=dest+spin:VectorToWorldSpace(Vector3.new(math.cos(5*t)*6*(1-t),t*8-1,math.sin(5*t)*6*(1-t)))
-      if last then
-       local ribbon=piece(Vector3.new(.13,.38,(pt-last).Magnitude+.1),CFrame.lookAt((last+pt)/2,pt),data.color)
-       fade(ribbon,.35,{Position=ribbon.Position+Vector3.yAxis*2},t*.12)
-      end
-      last=pt
-     end
-    end
-   end)
-   local orb=piece(Vector3.one*2,CFrame.new(origin+Vector3.yAxis*3),data.color,Enum.PartType.Ball)
-   fade(orb,.31,{Position=dest,Size=Vector3.one*4})
-  end)
+  Resonance.surge(data,rigs[data.source.Parent])
  elseif kind=="CombatNumber" then number(data)
  elseif kind=="Effect" then
   local camera=workspace.CurrentCamera

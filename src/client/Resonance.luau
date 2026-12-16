@@ -1,5 +1,6 @@
 -- Local timed geometry. Server positions and hit windows own gameplay.
 local RS=game.ReplicatedStorage
+local R=require(script.Parent.Radiance)
 local moves=require(RS.BeastboundShared.Signatures)
 local player=game.Players.LocalPlayer
 local T=game:GetService("TweenService")
@@ -131,7 +132,7 @@ function Fx.arrive(pos,sc,c,element,rare)
  local r=math.clamp(sc*3.25,2.4,7)
  if low() then orb(pos+Y,2,c,.45);return end
  fracture(pos+Y*.08,r*1.32,c,6,1.25)
- orbit(pos,r*.9,c,1.12,.08,12,3.8,r*.88)
+ R.rise(pos,r,c,rare)
  for i=1,4 do
   local cf=C(pos)*A(0,i*tau/4,0)
   local ribbon=part(cf*C(r*.7,0,0),V(.16,.2,.19),dark,1.08)
@@ -142,17 +143,14 @@ function Fx.arrive(pos,sc,c,element,rare)
   tween(ribbon,.76,{CFrame=cf*C(-r*.37,r*1.46,r*.64),Transparency=1})
  end
  if rare then
-  orbit(pos+Y*r,r*1.12,gold,1.48,1.24,24,2.5,.4)
+  R.wave(pos,gold,r,1.21,true)
   spires(pos,r,gold,8,1.4,-.32)
  end
  task.delay(.48,function()
   if element=="Ice" then spires(pos,r,c,8,.91,-.42)
   elseif element=="Fire" then spires(pos,r*.75,c,11,.78,.24);orb(pos+Y,r,c,.46)
   elseif element=="Lightning" then
-   for j=-1,1 do
-    local kink=pos+V(j*2,4,1)
-    strand(pos+Y*10,kink,.28,c,.4);strand(kink,pos+V(j,0,0),.21,c,.46)
-   end
+   R.fork(pos,c,r)
   else
    orbit(pos,r*.7,c,.92,.29,10,-4,r*1.38)
    spires(pos,r*.97,c,6,.84,.53)
@@ -161,7 +159,7 @@ function Fx.arrive(pos,sc,c,element,rare)
 end
 function Fx.cast(r,m,age,wind,action,color)
  local d=moves[m.Name]
- if not d or action=="Bite" or action=="Cast" or age<0 or age>=wind+.21 or wind<=0 then return end
+ if not d or action=="Bite" or action=="Cast" or action=="Ultimate" or age<0 or age>=wind+.21 or wind<=0 then return end
  local aim=m:GetAttribute("Aim")
  if not aim or typeof(aim)~="Vector3" then return end
  local stamp=m:GetAttribute("AttackAt")
@@ -172,12 +170,15 @@ function Fx.cast(r,m,age,wind,action,color)
  local from=r.cf.Position+Y*sc
  if (dest-from).Magnitude>46 or not visible(from) then return end
  local delta=dest-from
- local mouth=from+(delta.Magnitude>.1 and delta.Unit or r.cf.LookVector)*math.min(sc*1.45,delta.Magnitude*.4)
- local phase=math.clamp(age/wind,0,1)
+ local mouth=r.socket or from+(delta.Magnitude>.1 and delta.Unit or r.cf.LookVector)*math.min(sc*1.45,delta.Magnitude*.4)
+ r.socket=mouth
+ if r.core and r.core.Parent then r.core.Position=mouth end
  if r.gather~=stamp then
   r.gather=stamp
   local t=math.max(.09,wind-age)
   local core=part(C(mouth),Vector3.one*.1,c,t,Enum.PartType.Ball)
+  r.core=core
+  R.gather(r,mouth,c,t,f)
   tween(core,t,{Size=Vector3.one*(f=="Breath" and 1.7 or .78),Transparency=.25})
   if not low() then
    if f=="Halo" then orbit(from,sc*2.6,gold,t+.32,1.35,20,2,0) end
@@ -196,9 +197,10 @@ function Fx.cast(r,m,age,wind,action,color)
   if low() then strand(mouth,dest,.28,c,.25);return end
   if #folder:GetChildren()<155 then aftermath(mouth,aim,c,d) end
   local n=5+d.id%4
+  R.wave(aim,c,d.radius,.54,f=="Halo")
+  if m:GetAttribute("Element")=="Lightning" then R.fork(aim,c,d.radius) end
   if f=="Breath" then
-   strand(mouth,dest,1.7,c,.62);strand(mouth,dest,.48,white,.61)
-   for i=1,3 do orbit(mouth:Lerp(dest,i/4),.65+i*.28,c,.46,1.4,8,3,0) end
+   R.breath(r,mouth,dest,c,.65)
   elseif f=="Vortex" then
    orbit(aim,3,c,.65,-.18,16,-5,4.2);spires(aim,3,c,n,.63,-.2)
   elseif f=="Quake" or f=="Halo" then
@@ -214,13 +216,27 @@ function Fx.cast(r,m,age,wind,action,color)
    strand(mouth,dest,.42,c,.27,1.3);orbit(dest,2,c,.38,.78,11,4,0)
   end
  end
- local lift=math.sin(math.pi*phase)
- local recoil=math.sin(math.pi*math.clamp((age-wind+.07)/.28,0,1))
- if f=="Vortex" then return C(0,lift*sc,0)*A(.16*lift,1.1*lift,0)
- elseif f=="Breath" then return C(0,lift*.44*sc,recoil*.44)*A(.24*lift-.17*recoil,0,0)
- elseif f=="Rain" or f=="Orbit" then return C(0,lift*sc,0)*A(0,0,.34*lift)
- elseif f=="Dive" then return C(0,sc*.63*lift,-recoil*sc)*A(.12*lift,0,-.27*recoil)
- else return C(0,(lift*.54-.23*recoil)*sc,0)*A(.32*lift-.24*recoil,0,0) end
+ return true
+end
+function Fx.surge(data,rig)
+ local src,goal=data.source,data.aim
+ local c=data.color
+ local caster=rig or {}
+ if not low() then R.gather(caster,caster.socket or src.Position,c,.58,"Breath") end
+ task.delay(.57,function()
+  if not src.Parent or not goal.Parent then return end
+  local a,b=caster.socket or src.Position,goal.Position
+  if low() then strand(a,b,.24,c,.23);return end
+  R.breath(caster,a,b,c,.48)
+  for j=1,3 do
+   task.delay(.065*j,function()
+    if not goal.Parent then return end
+    local v=a:Lerp(b,j/3)
+    R.fork(v-Y,c,2+j)
+    if j==3 then R.wave(b-Y,c,8,.78,true) end
+   end)
+  end
+ end)
 end
 RS.BeastboundCommand.OnClientEvent:Connect(function(kind,data)
  if kind~="Link" or not visible(data.at) then return end
