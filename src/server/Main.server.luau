@@ -10,6 +10,8 @@ local C=require(RS:WaitForChild("BeastboundShared"):WaitForChild("Config"))
 local life,eco
 local Ecology=require(script.Parent.Ecology)
 local B=C.Bestiary
+local Paths=require(RS.BeastboundShared.Paths)
+local Hatch=require(RS.BeastboundShared.Hatch)
 local Rig=require(script.Parent.Rig)
 local remote=Instance.new("RemoteEvent");remote.Name="BeastboundCommand";remote.Parent=RS
 local Atlas=require(RS.BeastboundShared.Atlas)
@@ -32,7 +34,7 @@ local function gene(species)
  local a=rng:NextInteger(1,4);local b=(a+rng:NextInteger(1,3)-1)%4+1
  return {species=species,seed=rng:NextInteger(1,1000000000),element=C.Elements[a],secondary=C.Elements[b],trait=C.Traits[rng:NextInteger(1,4)],level=1,xp=0,points=0,nodes={},mastery=0}
 end
-local function stat(g,branch) local n=0;for i=1,10 do if g.nodes[branch..i] then n+=1 end end;return n end
+local function stat(g,branch) local n=0;for i=1,14 do if g.nodes[branch..i] then n+=1 end end;return n end
 local function maxhp(g) return C.Species[g.species].hp+(g.level-1)*12+stat(g,"Defense")*8+(g.trait=="Guardian" and 15 or 0)+stat(g,"Evolution")*5+(g.path=="Dawn" and g.stage*25 or 0) end
 local Tactics=require(script.Parent.Tactics)
 local Moves=require(RS.BeastboundShared.Signatures)
@@ -260,6 +262,10 @@ local function cast(p,s,r,a,id,now)
  r.busyUntil=now+.8;r.model:SetAttribute("Windup",.32);r.model:SetAttribute("CastKind",k);r.model:SetAttribute("MoveName","Cast");r.model:SetAttribute("AttackAt",now);r.energy-=a.cost;r.cd[id]=now+a.cd;r.g.mastery+=1
  local d=a.damage
  task.delay(.32,function() if s.r~=r or r.hp<=0 or s.duel or s.bond or (not selfOnly and (not t or t.hp<=0 or (t.position-r.position).Magnitude>a.range+2)) then return end
+ if a.tier==11 then r.energy=math.min(100,r.energy+6)
+ elseif a.tier==12 then heal(p,r,8)
+ elseif a.tier==13 then r.charge=math.min(100,(r.charge or 0)+4)
+ elseif a.tier==14 then r.hasteUntil=math.max(r.hasteUntil or 0,now+2.32) end
  if k=="heal" then heal(p,r,d)
  elseif k=="shield" then r.shieldUntil=now+5
  elseif k=="reflect" then r.reflectUntil=now+5
@@ -353,6 +359,7 @@ end
 local function completeBond(p,s,q)
   if #s.data.creatures>=200 then release(p,s,"Roster full") return end
   local t=q.t
+  if not Hatch.reveal(t.g,rng,B.rarities) then return end
   t.g.points=2
   t.g.slots={"Bolt","Burst","Mend","Rush"}
   table.insert(s.data.creatures,t.g)
@@ -360,6 +367,7 @@ local function completeBond(p,s,q)
   s.data.crowns=(s.data.crowns or 0)+10
   if s.data.active==0 then s.data.active=1 end
   release(p,s,"Creature bonded!")
+  remote:FireClient(p,"Hatch",t.g,#s.data.creatures)
   t.hp=0
   t.model:Destroy()
   wild[t.index]=nil
@@ -579,14 +587,16 @@ remote.OnServerEvent:Connect(function(p,cmd,arg)
   local slot=table.find(s.party,arg)
   if slot then s.party[slot]=s.data.active end
   s.data.active=arg
- elseif cmd=="Skill" and type(arg)=="string" and C.Nodes[arg] and g and not r then local n=C.Nodes[arg];if g.points>0 and not g.nodes[arg] and (not n.requires or g.nodes[n.requires]) then g.nodes[arg]=true;g.points-=1 end
- elseif cmd=="Equip" and g and type(arg)=="table" and type(arg.slot)=="number" and arg.slot%1==0 and arg.slot>=1 and arg.slot<=4 and type(arg.id)=="string" and (C.Powers[arg.id] or (C.Nodes[arg.id] and g.nodes[arg.id])) and not r then
-  g.slots=g.slots or {"Bolt","Burst","Mend","Rush"};g.slots[arg.slot]=arg.id
+ elseif cmd=="Skill" or cmd=="Equip" then
+  if r or s.duel or not Paths.edit(s.data,cmd,arg) then
+   sync(p,s,"Check your points and prerequisites, then recall your formation.")
+   return
+  end
  elseif cmd=="Tame" then tame(p,s,root,now)
  elseif r then
   if cmd=="Attack" then local chosen=type(arg)=="number" and wild[arg];s.target=chosen and chosen.hp>0 and (chosen.position-root.Position).Magnitude<65 and chosen or nearest(root.Position,65);s.mode="Attack"
   elseif cmd=="Follow" or cmd=="Defend" or cmd=="Retreat" then s.target=nil;s.mode=cmd;r.followGoal=nil;if cmd=="Retreat" then s.retreatUntil=now+2;r.hasteUntil=now+1.6 end
-  elseif cmd=="Power" and type(arg)=="string" and table.find(g.slots or {"Bolt","Burst","Mend","Rush"},arg) and C.Nodes[arg] and g.nodes[arg] then cast(p,s,r,C.Nodes[arg],arg,now)
+  elseif cmd=="Power" and type(arg)=="string" and table.find(g.slots or {"Bolt","Burst","Mend","Rush"},arg) and g.nodes[arg] and Paths.node(g,arg) then cast(p,s,r,Paths.node(g,arg),arg,now)
   elseif cmd=="Power" and type(arg)=="string" and table.find(g.slots or {"Bolt","Burst","Mend","Rush"},arg) and C.Powers[arg] then local a=table.clone(C.Powers[arg]);a.kind=arg=="Mend" and "heal" or arg=="Burst" and "area" or arg=="Rush" and "dash" or "strike";if arg=="Mend" then a.damage=35 end;cast(p,s,r,a,arg,now) end
  end;sync(p,s)
 end)
@@ -855,6 +865,16 @@ local function escort(p,s,root,dt,now)
   elseif a.velocity then a.velocity=nil;Rig.pose(a,a.position,a.yaw,false,false,dt) end
   if fighting and now>=a.nextAssist and now>=(s.assistAt or 0) and (a.position-target.position).Magnitude<radius+2.5
     and (target.boss or target.hp>target.max*.3) and not blocked(a,flat(target.position-a.position)) then
+   -- Companions rotate learned slots while retaining their species role.
+   local options={}
+   for _,id in ipairs(a.g.slots or {}) do
+    if a.g.nodes[id] then table.insert(options,Paths.node(a.g,id)) end
+   end
+   local power
+   if #options>0 then
+    a.rotation=(a.rotation or 0)%#options+1
+    power=options[a.rotation]
+   end
    a.nextAssist=now+def.rest*(s.order=="Assault" and .78 or 1)
    s.assistAt=now+.58;a.busyUntil=now+def.wind+.18
    a.model:SetAttribute("Aim",target.position)
@@ -869,7 +889,21 @@ local function escort(p,s,root,dt,now)
     if def.role=="Ward" then weakest.shieldUntil=workspace:GetServerTimeNow()+2.2
     elseif def.role=="Mend" then heal(p,weakest,math.ceil(maxhp(weakest.g)*.09))
     elseif def.role=="Expose" then target.exposeUntil=workspace:GetServerTimeNow()+1.8 end
-    hurt(p,s,target,C.Species[a.g.species].damage*(def.role=="Strike" and .68 or .42),a)
+    local damage=C.Species[a.g.species].damage*(def.role=="Strike" and .68 or .42)
+    if power then
+     local k=power.kind
+     local stamp=workspace:GetServerTimeNow()
+     if k=="heal" or k=="drain" then heal(p,weakest,math.ceil(power.damage*.35))
+     elseif k=="shield" or k=="reflect" then weakest.shieldUntil=stamp+2
+     elseif k=="energy" then s.r.energy=math.min(100,s.r.energy+7)
+     elseif k=="cleanse" then weakest.dotUntil=0;weakest.slowUntil=0;weakest.weakUntil=0
+     elseif k=="slow" then target.slowUntil=stamp+2
+     elseif k=="weaken" then target.weakUntil=stamp+2
+     elseif k=="expose" then target.exposeUntil=stamp+2
+     elseif k=="retreat" or k=="haste" then weakest.hasteUntil=stamp+2
+     else damage+=power.damage*.22 end
+    end
+    hurt(p,s,target,damage,a)
    end)
   end
  end

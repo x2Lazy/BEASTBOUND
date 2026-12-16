@@ -2,6 +2,7 @@ local P=game:GetService('Players').LocalPlayer
 local RS=game:GetService('ReplicatedStorage');local Run=game:GetService('RunService');local Input=game:GetService('UserInputService')
 local remote=RS:WaitForChild('BeastboundCommand');local shared=RS:WaitForChild('BeastboundShared');local C=require(shared.Config);local Rig=require(shared.PreviewRig)
 local F=require(shared:WaitForChild("Filigree"))
+local Paths=require(shared.Paths)
 local Art=require(script.Parent.Artwork)
 local gui=Instance.new('ScreenGui');gui.Name='BeastboundHUD';gui.ResetOnSpawn=false;gui.Parent=P:WaitForChild('PlayerGui')
 local Sky=require(script.Parent.Skytrail)
@@ -242,9 +243,10 @@ local function updateSlots(now)
  local equipped=slots()
  for i,item in ipairs(buttons) do
   local id=equipped[i]
-  local a=id and (C.Nodes[id] or C.Powers[id])
+  local a=id and (Paths.node(g,id) or C.Powers[id])
   local accent=g and C.Colors[g.element] or frost
-  if item.id~=id or item.accent~=accent then
+  if item.id~=id or item.accent~=accent or item.seed~=(g and g.seed) then
+   item.seed=g and g.seed
    item.id=id
    item.accent=accent
    item.title.Text=i..'  '..(a and (a.name or id) or 'Locked')
@@ -323,7 +325,7 @@ local function drawJournal()
  for i,v in ipairs(state.creatures) do
   local tint=C.Colors[v.element]
   local card=button(roster,'',UDim2.new(1,-14,0,68),UDim2.fromOffset(4,4+(i-1)*78),function()
-   inspected=i
+   chosen=nil;inspected=i
    rebuild()
   end,i==index and ink:Lerp(tint,.24) or ink)
   F.line(card,UDim2.fromScale(.04,.5),UDim2.new(0,3,.58,0),tint,.05)
@@ -380,15 +382,20 @@ local function drawJournal()
  preview.info=field(page,string.format('%d skill points     •     %d mastery',g.points,g.mastery or 0),.03,.66,.94,.062,gold,16)
  field(page,(g.moonlit and 'Moonlit  •  ' or '')..g.genes.rarity..(g.genes.mutation and '  •  Mutant' or '')..'   /   '..math.round(g.genes.size*100)..'% size    •    Seed '..g.seed,.04,.74,.92,.048,frost,12)
  local inParty=table.find(party,index)
- local action=button(page,isActive and 'View powers' or 'Set lead',UDim2.fromScale(.38,.128),UDim2.fromScale(.045,.835),function()
+ local action=button(page,isActive and 'View powers' or 'Set lead',UDim2.fromScale(isActive and .38 or .26,.128),UDim2.fromScale(.025,.835),function()
   if isActive then mode='Tree';rebuild()
   elseif state.summoned then notify('Recall your formation with T first.')
   elseif workspace:GetServerTimeNow()>=(state.lockUntil or 0) then send('Select',index)
   else notify('Still recovering') end
  end,ink:Lerp(accent,.3))
  edge(action,accent)
+ if not isActive then
+  button(page,'Powers',UDim2.fromScale(.24,.128),UDim2.fromScale(.31,.835),function()
+   inspected=index;chosen=nil;mode='Tree';rebuild()
+  end,ink:Lerp(accent,.4))
+ end
  local text=state.summoned and 'Recall all' or isActive and 'Summon  •  '..(1+#party) or inParty and 'Remove ally' or #party==4 and 'Party full' or 'Add ally'
- local join=button(page,text,UDim2.fromScale(.5,.128),UDim2.fromScale(.455,.835),function()
+ local join=button(page,text,UDim2.fromScale(.405,.128),UDim2.fromScale(.57,.835),function()
   if state.summoned or isActive then send('Summon')
   elseif not inParty and #party==4 then notify('Remove an ally first.')
   else send('Party',index) end
@@ -434,7 +441,7 @@ local function animateJournal(dt)
  end
 end
 local zoom=.72
-local focus=Vector2.new(800,800)
+local focus=Vector2.new(940,940)
 local effects={
   shield="Reduce incoming hits for 5s",heal="Restore health",cleanse="Clear harmful effects",
   energy="Restore 45 energy",haste="Move faster for 5s",reflect="Return damage for 5s",
@@ -450,13 +457,13 @@ local function constellation(g)
  view.Active=true
  local canvas=Instance.new('Frame',view)
  canvas.Name='Sky'
- canvas.Size=UDim2.fromOffset(1600,1600)
+ canvas.Size=UDim2.fromOffset(1880,1880)
  canvas.BackgroundTransparency=1
  local scale=Instance.new('UIScale',canvas)
- local center=Vector2.new(800,800)
+ local center=Vector2.new(940,940)
  local function render()
   scale.Scale=zoom
-  focus=Vector2.new(math.clamp(focus.X,0,1600),math.clamp(focus.Y,0,1600))
+  focus=Vector2.new(math.clamp(focus.X,0,1880),math.clamp(focus.Y,0,1880))
   canvas.Position=UDim2.new(.5,-focus.X*zoom,.5,-focus.Y*zoom)
  end
  local function chip(text,x,w,cb,color)
@@ -464,7 +471,7 @@ local function constellation(g)
   b:FindFirstChildOfClass('UITextSizeConstraint').MaxTextSize=13
   return b
  end
- local function fit() zoom=math.clamp(math.min(view.AbsoluteSize.X,view.AbsoluteSize.Y)/1440,.14,.72);focus=center;render() end
+ local function fit() zoom=math.clamp(math.min(view.AbsoluteSize.X,view.AbsoluteSize.Y)/1860,.10,.72);focus=center;render() end
  local function resize(amount,offset)
   local before=zoom
   zoom=math.clamp(zoom*amount,.14,2)
@@ -482,7 +489,7 @@ local function constellation(g)
  local function ring(radius,color)
   local o=Instance.new('Frame',canvas)
   o.Size=UDim2.fromOffset(radius*2,radius*2)
-  o.Position=UDim2.fromOffset(800-radius,800-radius)
+  o.Position=UDim2.fromOffset(940-radius,940-radius)
   o.BackgroundTransparency=1
   Instance.new('UICorner',o).CornerRadius=UDim.new(1,0)
   local stroke=Instance.new('UIStroke',o);stroke.Color=color;stroke.Transparency=.48
@@ -502,23 +509,23 @@ local function constellation(g)
   star.Position=UDim2.fromScale(rng:NextNumber(),rng:NextNumber())
   star.BorderSizePixel=0;star.BackgroundColor3=frost;star.BackgroundTransparency=rng:NextNumber(.45,.9)
  end
- for _,r in {92,164,319,482,640,735} do ring(r,Color3.fromRGB(57,86,109)) end
+ for _,r in {92,164,319,482,640,785,884} do ring(r,Color3.fromRGB(57,86,109)) end
  local points={}
- local angles={0,-.25,.25,-.384,-.123,.123,.384,-.43,-.23,-.03}
- local radii={164,319,319,482,482,482,482,640,640,640}
+ local angles={0,-.25,.25,-.384,-.123,.123,.384,-.36,-.12,.12,.36,-.36,-.12,.12}
+ local radii={164,319,319,482,482,482,482,640,640,640,640,785,785,785}
  for i,branch in ipairs(branches) do
   if content.AbsoluteSize.X>615 then
    local shortcut=button(content,branch:sub(1,3):upper(),UDim2.new(.12,-34,0,32),UDim2.new((i-1)*.12,178-(i-1)*30,0,1),function()
-    focus=polar(i,400,0);zoom=math.clamp(math.min(view.AbsoluteSize.X,view.AbsoluteSize.Y)/625,.28,.92);render()
+    focus=polar(i,460,0);zoom=math.clamp(math.min(view.AbsoluteSize.X,view.AbsoluteSize.Y)/625,.28,.92);render()
    end,colors[i]:Lerp(ink,.48))
    shortcut:FindFirstChildOfClass('UITextSizeConstraint').MaxTextSize=11
   end
-  local tip=polar(i,738,0)
+  local tip=polar(i,875,0)
   local title=caption(canvas,string.upper(branch),tip.X-84,tip.Y-14,168,28,19,colors[i]:Lerp(Color3.new(1,1,1),.46))
   title.TextXAlignment=Enum.TextXAlignment.Center
-  for j=1,10 do
+  for j=1,14 do
    local id=branch..j
-   local n=C.Nodes[id]
+   local n=Paths.node(g,id)
    local pt=polar(i,radii[j],angles[j])
    points[id]=pt
    local prev=points[n.requires] or center
@@ -526,7 +533,7 @@ local function constellation(g)
    line(prev,pt,open and colors[i]:Lerp(gold,.45) or Color3.fromRGB(52,73,94),open and 4 or 2)
   end
  end
- local core=frame(canvas,UDim2.fromOffset(136,136),UDim2.fromOffset(732,732),ink)
+ local core=frame(canvas,UDim2.fromOffset(136,136),UDim2.fromOffset(872,872),ink)
  core:FindFirstChildOfClass('UICorner').CornerRadius=UDim.new(1,0)
  edge(core,gold)
  field(core,g.species,.1,.24,.8,.29,gold,23)
@@ -563,9 +570,9 @@ local function constellation(g)
  end)
  view.Destroying:Connect(function() for _,c in ipairs(bindings) do c:Disconnect() end end)
  for i,branch in ipairs(branches) do
-  for j=1,10 do
+  for j=1,14 do
    local id=branch..j
-   local n=C.Nodes[id]
+   local n=Paths.node(g,id)
    local pt=points[id]
    local known=g.nodes[id]
    local available=not n.requires or g.nodes[n.requires]
@@ -583,6 +590,9 @@ local function constellation(g)
    glyph.Size=UDim2.fromOffset(24,24)
    drawIcon(glyph,n.kind,available and gold or colors[i]:Lerp(frost,.38))
    field(b,n.name,.04,.46,.92,.48,available and Color3.new(1,1,1) or frost,15)
+   local assigned=table.find(g.slots or {},id)
+   if assigned then field(b,tostring(assigned),.07,.04,.24,.25,gold,16) end
+   if n.bonus then edge(b,known and sea or gold) end
    if known then field(b,'✓',.77,.04,.2,.2,gold,13) end
   end
  end
@@ -678,50 +688,63 @@ rebuild=function()
  local g=active()
  if mode=='Guide' then guide();return end
  confirm=nil
+ local editing=inspected or (state and state.active)
+ if mode=='Tree' and state and state.creatures[editing] then g=state.creatures[editing] end
  local previewOnly=not g
  if not g and mode=='Inventory' then
   field(content,'Your first companion',.1,.32,.8,.14,gold,27)
   field(content,'Follow the trail outside Oakheart. Press B near a wild beast and echo its calls.',.16,.5,.68,.18,frost,16)
   return
  end
- if not g then g={nodes={},points=0,species='Preview',level=1} end
+ if not g then g={nodes={},points=0,species='Wolf',level=1} end
  if mode=='Inventory' then
  drawJournal()
  else
  constellation(g)
- local n=chosen and C.Nodes[chosen]
+ local n=chosen and Paths.node(g,chosen)
  local sheet=frame(content,UDim2.fromScale(.255,.98),UDim2.fromScale(.743,.01),ink)
  edge(sheet,gold:Lerp(ink,.6))
- field(sheet,g.points..'   SKILL POINTS',.03,.04,.94,.065,gold,14)
+ local function cycle(step)
+  if previewOnly then return end
+  inspected=(editing-1+step)%#state.creatures+1
+  chosen=nil;rebuild()
+ end
+ button(sheet,'‹',UDim2.fromScale(.16,.108),UDim2.fromScale(.025,.025),function() cycle(-1) end)
+ button(sheet,'›',UDim2.fromScale(.16,.108),UDim2.fromScale(.815,.025),function() cycle(1) end)
+ field(sheet,previewOnly and 'Preview' or '#'..editing..'  '..g.species..'\n'..g.points..' SP',.19,.02,.62,.118,gold,15)
+ local function assign(i,id)
+  if not state.summoned then send('Equip',{index=editing,seed=g.seed,slot=i,id=id}) end
+ end
  if n then
-  local tile=frame(sheet,UDim2.fromOffset(44,44),UDim2.new(.5,-22,.13,0),ink)
-  tile.Visible=content.AbsoluteSize.Y>270
-  edge(tile,gold)
-  local symbol=Instance.new('Frame',tile)
-  symbol.BackgroundTransparency=1;symbol.Position=UDim2.fromOffset(10,10)
-  drawIcon(symbol,n.kind,gold)
+  button(sheet,'Loadout',UDim2.fromScale(.62,.105),UDim2.fromScale(.19,.16),function() chosen=nil;rebuild() end)
   field(sheet,n.name,.03,.29,.94,.09,Color3.new(1,1,1),19)
-  field(sheet,(effects[n.kind] or n.kind)..'\n'..n.cd..'s   •   '..n.cost..' energy',.04,.39,.92,.125,frost,13)
+  field(sheet,(effects[n.kind] or n.kind)..'\n'..n.cd..'s   •   '..n.cost..' energy'..(n.bonus and '\n'..n.bonus or ''),.04,.39,.92,.125,frost,13)
   if previewOnly then
    field(sheet,'Bond with a creature to spend skill points.',.08,.58,.84,.2,gold,14)
    return
   end
   local can=g.nodes[chosen] or not n.requires or g.nodes[n.requires]
-  field(sheet,state.summoned and 'Dismiss to edit' or not can and 'Needs '..C.Nodes[n.requires].name or g.nodes[chosen] and 'Choose an ability slot' or 'Costs one point',.03,.535,.94,.095,gold,13)
+  field(sheet,state.summoned and 'Dismiss to edit' or not can and 'Needs '..Paths.node(g,n.requires).name or g.nodes[chosen] and 'Choose an ability slot' or 'Costs one point',.03,.535,.94,.095,gold,13)
   local unlocked=g.nodes[chosen]
   button(sheet,unlocked and 'Learned' or 'Learn',UDim2.fromScale(.86,.105),UDim2.fromScale(.07,.65),function()
-   if not state.summoned and can and not unlocked and g.points>0 then send('Skill',chosen) end
+   if not state.summoned and can and not unlocked and g.points>0 then send('Skill',{index=editing,seed=g.seed,id=chosen}) end
   end,unlocked and Color3.fromRGB(27,97,86) or nil)
   if unlocked then
    for i=1,4 do
     button(sheet,tostring(i),UDim2.fromScale(.19,.12),UDim2.fromScale(.06+(i-1)*.23,.81),function()
-     if not state.summoned then send('Equip',{slot=i,id=chosen}) end
-    end,slots()[i]==chosen and Color3.fromRGB(146,99,42) or nil)
+     assign(i,chosen)
+    end,(g.slots or {})[i]==chosen and Color3.fromRGB(146,99,42) or nil)
    end
   end
  else
-  field(sheet,'Choose a power',.08,.31,.84,.13,Color3.new(1,1,1),18)
-  field(sheet,'Drag to explore. Scroll to zoom. Select a power to learn or equip it.',.09,.46,.82,.26,frost,14)
+  field(sheet,'Equipped powers',.06,.16,.88,.09,frost,17)
+  for i,id in ipairs(g.slots or {'Bolt','Burst','Mend','Rush'}) do
+   local n=Paths.node(g,id)
+   button(sheet,i..'   '..(n and n.name or id),UDim2.fromScale(.87,.105),UDim2.fromScale(.065,.27+(i-1)*.12),function()
+    if n then chosen=id;rebuild() end
+   end,ink:Lerp(C.Colors[g.element] or frost,.18))
+  end
+  field(sheet,'Drag to pan  •  Scroll to zoom\nGold edges mark personal powers.\nAllies rotate learned skills.',.06,.76,.88,.21,gold,13)
  end
 
  end
@@ -1009,6 +1032,9 @@ remote.OnClientEvent:Connect(function(kind,s,book)
  elseif kind=='Step' then
   if bond and s.token==bond.token then bond.step=s.step;bond.waiting=nil end
   return
+ elseif kind=='Hatch' then
+  require(script.Parent.HatchReveal)(gui,s,book)
+  return
  elseif kind=='BondEnd' then
   if state and book then state.research=book end
   bond=nil;challenge.Visible=false;notice.Visible=true;bar.Visible=true;hud.Visible=true;notify(s);return
@@ -1020,7 +1046,9 @@ remote.OnClientEvent:Connect(function(kind,s,book)
   s.creatures=state.creatures;s.research=state.research
   if s.creatures[s.active] then s.creatures[s.active].mastery=s.mastery end
  end
- if state and state.active~=s.active then inspected=nil end;state=s;local g=active();updateHud(s,g);if s.message then notify(s.message) end;local sig=g and (tostring(s.research and s.research.enabled)..':'..tostring(s.active)..':'..tostring(g.charm)..':'..#s.creatures..':'..g.points..':'..g.level..':'..g.xp..':'..tostring(g.path)..':'..tostring(s.summoned)..':'..table.concat(s.party or {},',')..':'..tostring((s.lockUntil or 0)>workspace:GetServerTimeNow())..':'..table.concat(slots(),',')) or 'empty';if sig~=signature then signature=sig;if panel.Visible then rebuild() end elseif preview and preview.info and g and (not inspected or inspected==s.active) and preview.mastery~=(g.mastery or 0) then preview.mastery=g.mastery or 0;preview.info.Text=string.format('%d skill points     •     %d mastery',g.points,preview.mastery) end end)
+ if state and state.active~=s.active then inspected=nil end;state=s;local g=active();updateHud(s,g);if s.message then notify(s.message) end;local sig=g and (tostring(s.research and s.research.enabled)..':'..tostring(s.active)..':'..tostring(g.charm)..':'..#s.creatures..':'..g.points..':'..g.level..':'..g.xp..':'..tostring(g.path)..':'..tostring(s.summoned)..':'..table.concat(s.party or {},',')..':'..tostring((s.lockUntil or 0)>workspace:GetServerTimeNow())..':'..table.concat(slots(),',')) or 'empty';local view=inspected and s.creatures[inspected]
+ if view then sig..='/'..view.seed..'/'..view.points..'/'..table.concat(view.slots or {},',') end
+ if sig~=signature then signature=sig;if panel.Visible then rebuild() end elseif preview and preview.info and g and (not inspected or inspected==s.active) and preview.mastery~=(g.mastery or 0) then preview.mastery=g.mastery or 0;preview.info.Text=string.format('%d skill points     •     %d mastery',g.points,preview.mastery) end end)
 local mouse=P:GetMouse();mouse.Button1Down:Connect(function() if gui:GetAttribute("Welcome") or gui:GetAttribute("Pack") or conversation.Visible or bond or panel.Visible or gui:GetAttribute("MapOpen") then return end;local m=mouse.Target and mouse.Target:FindFirstAncestorOfClass('Model');if m and m:GetAttribute('WildIndex') then selected=m:GetAttribute('WildIndex');notify('Target: '..m.Name) end end)
 Input.InputBegan:Connect(function(i,processed) if processed or gui:GetAttribute("Welcome") or gui:GetAttribute("Pack") or conversation.Visible or gui:GetAttribute("MapOpen") then return end;local k=i.KeyCode.Name;if bond then
   if k=='B' then send('CancelBond') end
