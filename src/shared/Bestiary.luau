@@ -1,3 +1,4 @@
+local Hatch=require(script.Parent.Hatch)
 -- Species, silhouette, base coat, size, disposition, combat family, distinguishing feature.
 -- Order within a region controls encounter level. Keep names stable for saved companions.
 local B={list={},byName={},rarities={"Common","Uncommon","Rare","Epic","Legendary","Mythic"}}
@@ -206,9 +207,9 @@ end
 function B.genes(g)
  local random=Random.new(g.seed)
  local roll=random:NextInteger(1,1000)
- local rank=roll<=500 and 1 or roll<=780 and 2 or roll<=920 and 3 or roll<=980 and 4 or roll<=998 and 5 or 6
+ local rank=Hatch.rank(roll)
  return {rarity=B.rarities[rank],rank=rank,size=random:NextNumber(.92,1.09),shade=random:NextNumber(-.18,.21),
-  pattern=random:NextInteger(1,3),mutation=random:NextInteger(1,40)==1}
+  pattern=random:NextInteger(1,3),mutation=random:NextInteger(1,Hatch.mutation)==1}
 end
 function B.prepare(g)
  local d=B.byName[g.species]

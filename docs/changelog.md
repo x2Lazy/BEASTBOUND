@@ -92,3 +92,11 @@ The timing follows the vault note Markers and Events. Design references include 
 Studio tests sampled 40,401 active poses, including direction checks for 37 diving species. A single-player session with an in-memory profile exercised a five-member formation, Skyfire, Plasma, and a hostile Fangrush. Seven attack families ran in the isolated effects test. Mobile, multiplayer, sustained frame rate and individual visual inspection of all 180 species remain open.
 
 A charged ultimate fired and consumed the test charge. Reduced summoning used one effect. After settling, the isolated attack folder and Lightwork were empty, and Twilight was disabled.
+
+## First Light • personal powers and the bond reveal
+
+- Open Powers from a journal entry or cycle creatures in the tree. Each creature retains its points, learned IDs and four slots. Recall the formation before editing. Existing builds retain their 60 choices. A further 24 nodes use the species, trait, elements and seed to select combinations of effects and bonuses. Each costs one point.
+- Allies rotate learned equipped skills on their assist timer. They use simplified healing, protection, status and damage effects. Only the lead casts the full versions.
+- A successful bond gives the same species and preserves the original rarity and mutation as a minimum. The server rolls one extra time. The higher rarity wins. Either mutation roll can grant a mutant. The reveal is cosmetic and skipping it never changes the result. Existing owned creatures are unchanged.
+- Standard final odds are Common 25%, Uncommon 35.84%, Rare 23.8%, Epic 11.4%, Legendary 3.5604%, Mythic 0.3996%. Mutation is independent at 4.9375%. Moonlit encounters guarantee mutation and at least Rare. Capture success still depends on the trust trial.
+- Studio checked all 15,120 node definitions and 1,000 ticket boundaries. A temporary profile exercised skill prerequisites, invalid requests, separate wolves, slot assignment and serialization. The test invoked successful bonding directly and verified a new Uncommon Wolf and the edited build in the serialized profile. Live rejoin, full trial, multiplayer, mobile and ally combat balancing remain unverified. See the vault note Pet Hatching and Following End to End.
