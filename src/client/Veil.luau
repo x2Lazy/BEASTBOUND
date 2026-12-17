@@ -147,17 +147,13 @@ function Veil.motion(r,m,age,wind,action,elapsed,reaction,color)
  if (action=="Bite" or action=="Cast" or action=="Ultimate") and stamp and stamp~=r.slash and wind>0 and age>=wind-.085 and age<wind+.16 then
   r.slash=stamp
   local kind=action=="Cast" and m:GetAttribute("CastKind")
-  if kind=="heal" or kind=="cleanse" or kind=="energy" or kind=="shield" or kind=="reflect" then
-   local tint=kind=="heal" and Color3.fromHex("6EFFAF") or cyan
-   for i=1,small and 1 or 3 do
-    local arc=cf*C(0,(i-2)*.54*sc,0)*A(0,i*2.094,0)
-    Veil.cut(arc,tint,4*sc,.45)
-    local mote=anchor(arc*C(0,-sc,-1.2*sc),.64)
-    mote.Shape=Enum.PartType.Ball;mote.Material=Enum.Material.Neon;mote.Color=tint
-    mote.Size=Vector3.one*.28;mote.Transparency=.1
-    tween(mote,.56,{Position=mote.Position+Vector3.yAxis*3*sc,Transparency=1})
-   end
+  if kind then
+   local aim=m:GetAttribute("Aim") or cf.Position
+   Fx.pattern(kind,cf.Position,aim+Vector3.yAxis*1.25,color,m:GetAttribute("SkillTier"))
    return
+  end
+  if action=="Ultimate" and not small then
+   require(script.Parent.Astral).portal(cf.Position+Vector3.yAxis*sc,9*sc,1.14,false,color)
   end
   local power=action=="Bear" or action=="Ultimate"
   Veil.cut(cf*C(0,0,-1.25*sc)*A(0,0,power and .08 or -.54),color,(power and 7 or 5)*sc,.24)

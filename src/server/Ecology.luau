@@ -62,7 +62,14 @@ function E.start(ctx)
   return b
  end
  local function daily(w,now,rain,dark)
-  if w.index>=130 then return explore(ctx,w,now,act) end
+  if w.index>=130 then
+   local b=needs(w,now,rain)
+   if (b.rest or 0)>now then act(w,b.meal,w.position,0);return end
+   if w.role=="Shore" and dark and (now+w.index*13)%89<21 then
+    act(w,"Sleeping",w.position,0);return
+   end
+   return explore(ctx,w,now,act)
+  end
   local b=needs(w,now,rain)
   local role=w.role
   local camp=A.camps[w.zone]
@@ -105,7 +112,7 @@ function E.start(ctx)
    prey=nil
    local best=workspace:GetAttribute("Weather")=="Mist" and 18 or 43
    for _,v in pairs(wild) do
-    if v.zone==w.zone and free(v,now) and (v.role=="Young" or v.g.temper<=1) and v.g.species~=w.g.species
+    if v.zone==w.zone and (w.index<130 or w.role==v.role) and free(v,now) and (v.role=="Young" or v.g.temper<=1) and v.g.species~=w.g.species
      and not v.threat and dist(v.position,w.home)<46 then
      local gap=dist(w.position,v.position)
      if gap<best and not ctx.blocked(w,flat(v.position-w.position)) then best=gap;prey=v end
@@ -125,6 +132,17 @@ function E.start(ctx)
     ctx.animate(parent,now,.4,"Cast")
     b.prey=nil;b.retry=now+20;b.rest=now+1;b.meal="Retreating"
     act(w,"Retreating",w.home,14);return
+   end
+  end
+  -- Cornered territorial animals turn and contest a hunt. No player loot.
+  if diff.Magnitude<6 and prey.g.level>3 and prey.g.temper>0 and (prey.contest or 0)<now then
+   prey.contest=now+15
+   ctx.animate(prey,now,.42,"Bite")
+   act(prey,"Standing ground",prey.position,0,w.position)
+   w.model:SetAttribute("HitAt",now+.42)
+   if prey.g.level+2>=w.g.level then
+    b.prey=nil;b.retry=now+18;b.rest=now+1.5;b.meal="Retreating"
+    act(w,"Retreating",w.home,13);return
    end
   end
   if now>b.untilTime or diff.Magnitude<4 then
@@ -159,7 +177,7 @@ function E.start(ctx)
   end
   for _,w in pairs(wild) do if free(w,now) then daily(w,now,rain,dark) end end
   for _,w in pairs(wild) do
-   if w.index<130 and free(w,now) and (w.role=="Alpha" or w.g.temper==3 and w.role~="Pack") then hunt(w,now) end
+   if free(w,now) and (w.role=="Alpha" or w.g.temper==3 and w.role~="Pack") then hunt(w,now) end
   end
   for _,w in pairs(wild) do
    describe(w,w.bondOwner and "Bonding" or w.enemy and "Fighting" or w.chasing and "Pursuing" or w.activity or "Roaming")

@@ -24,7 +24,7 @@ for _,name in {"Music","SFX","UI","Voice","Ambience"} do
  buses[name]=fader
 end
 local bank={}
-local channels={Wolf="Voice",Fox="Voice",Bear="Voice",Click="UI",Chime="UI",Ambience="Ambience"}
+local channels={Howl="Voice",Roar="Voice",Wolf="Voice",Fox="Voice",Bear="Voice",Click="UI",Chime="UI",Ambience="Ambience"}
 local last={}
 for name,id in pairs(ids) do
  local clip=Instance.new("AudioPlayer")
@@ -40,6 +40,8 @@ local function play(name,volume,pitch)
  local clip=bank[name]
  if not clip or os.clock()-(last[name] or -100)<.09 then return end
  last[name]=os.clock()
+ if clip.IsPlaying and name~="Click" and name~="Hit" and os.clock()-(clip:GetAttribute("Began") or -100)<.34 then return end
+ clip:SetAttribute("Began",os.clock())
  local active=0
  for _,v in bank do if v.IsPlaying then active+=1 end end
  if active>=8 and not clip.IsPlaying then return end
@@ -51,12 +53,24 @@ end
 task.spawn(function()
  local cue=script.Parent:WaitForChild("Resonance"):WaitForChild("Accent",30)
  if not cue then return end
- cue.Event:Connect(function(element,kind,id,pos)
+ cue.Event:Connect(function(element,kind,id,pos,boss)
   local cam=workspace.CurrentCamera
   if not cam then return end
   local gain=.22*math.clamp(1-(cam.CFrame.Position-pos).Magnitude/64,0,1)
   if gain<=0 then return end
-  play(element,gain,.78+.055*(id%8))
+  if boss=="Azuron" then
+   play("Pyro",gain*1.45,.81)
+   task.delay(.14,function() play("Fire",gain,.68) end)
+   return
+  elseif boss=="Fenroth" then
+   play("Howl",gain*.85,.82)
+   play("Stone",gain,.73)
+   return
+  elseif kind=="Vortex" then play("Surge",gain,.86)
+  elseif kind=="Rain" then play("Flap",gain,.91)
+  elseif kind=="Quake" then play("Stone",gain,.71)
+  elseif kind=="Dive" then play("Rise",gain*.79,1.22)
+  else play(element,gain,.78+.055*(id%8)) end
   if kind=="Halo" or kind=="Quake" or kind=="Breath" then
    task.delay(.13,function() play("Hit",gain*.8,kind=="Breath" and 1.14 or .64) end)
   end
@@ -81,7 +95,7 @@ local function combatMusic(target)
  if target then
   battleUntil=os.clock()+4
   intensity="combat"
-  if target==8 or target>=121 and target<=126 then intensity="boss" end
+  if target==8 or target==250 or target==251 or target>=121 and target<=126 then intensity="boss" end
  end
 end
 task.spawn(function()
@@ -115,22 +129,27 @@ task.spawn(function()
   end
  end
 end)
-RS:WaitForChild("BeastboundCommand").OnClientEvent:Connect(function(kind,data)
+RS:WaitForChild("BeastboundCommand").OnClientEvent:Connect(function(kind,data,medium)
  if kind=="State" then combatMusic(data.target)
  elseif kind=="Arrival" then
-  play("Ice",.24,.64)
-  task.delay(.44,function() play("Chime",.22,.78) end)
-  task.delay(1.05+.17*data,function() play("Hit",.18,.67) end)
+  play("Rise",.16,.83)
+  task.delay(.62,function() play(medium=="Sky" and "Flap" or medium=="Water" and "Surge" or "Stone",.22,.88) end)
+  task.delay(1.21+.17*data,function() play("Shimmer",.14,1.13) end)
+ elseif kind=="Recall" then play("Return",.2,.74)
+ elseif kind=="Loot" and data.earned then play("Shimmer",.12,1.27)
  elseif kind=="Effect" then
   local cam=workspace.CurrentCamera
   if not cam then return end
   local d=(data.position-cam.CFrame.Position).Magnitude
   if d<80 then play(data.element,.24*(1-d/80),data.size>3 and .9 or 1.1) end
  elseif kind=="CombatNumber" then
-  if data.kind=="Heal" or data.kind=="Finish" then play("Chime",.2,1.2)
+  if data.kind=="Finish" then return elseif data.kind=="Heal" then play("Chime",.12,1.2)
   else play("Hit",.14,data.kind=="Taken" and .72 or 1.15) end
  elseif kind=="SkillCue" or kind=="Warning" then
-  play(data.species,.28,data.species=="Fox" and 1.55 or 1)
+  local def=RS.BeastboundShared and require(RS.BeastboundShared.Bestiary).byName[data.species]
+  if def and def.form=="dragon" then play("Roar",.12,.87)
+  elseif def and def.form=="bird" then play("Flap",.12,1.14)
+  elseif def and (def.form=="hound" or def.form=="cat") then play("Wolf",.14,.96) end
  elseif kind=="BondEnd" then
   if data=="Creature bonded!" then play("Chime",.38) else play("Click",.23,.6) end
  elseif kind=="Step" then play("Click",.19,1.25) end

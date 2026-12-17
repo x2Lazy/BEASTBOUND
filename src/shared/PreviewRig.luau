@@ -14,6 +14,11 @@ function Rig.new(species,accent,seed,g)
  local stage=g and g.stage or 0
  local scale=(g and g.juvenile and .64 or 1)*d.size*genes.size*(1+.06*stage)
  local base=d.coat:Lerp(genes.shade<0 and Color3.new() or Color3.new(1,1,1),math.abs(genes.shade))
+ if g and g.bossName then
+  m:SetAttribute("BossName",g.bossName)
+  if g.bossName=="Azuron" then base=Color3.fromHex("185AC1");accent=Color3.fromHex("66E7FF")
+  elseif g.bossName=="Fenroth" then base=Color3.fromHex("354273");accent=Color3.fromHex("ADF3FF") end
+ end
  if g and g.moonlit then accent=Color3.fromHex("BDFBFF");base=Color3.fromHex("6C57C4") end
  if genes.mutation then base=base:Lerp(accent,.55) end
  local dark=base:Lerp(Color3.new(),.42)
@@ -25,7 +30,7 @@ function Rig.new(species,accent,seed,g)
  m:SetAttribute("Form",f)
  m:SetAttribute("CoatSeed",seed)
  if genes.rank>=4 then base=base:Lerp(accent,.38) end
- if genes.rank>=4 or genes.mutation or (g and g.moonlit) then m:SetAttribute("CoatOverride",base) end
+ if genes.rank>=4 or genes.mutation or (g and (g.moonlit or g.bossName)) then m:SetAttribute("CoatOverride",base) end
  m:SetAttribute("Charm",g and g.charm or nil)
  m:SetAttribute("Stage",stage);m:SetAttribute("Path",g and g.path or nil)
  if not game:GetService("RunService"):IsServer() then

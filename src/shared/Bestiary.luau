@@ -227,6 +227,7 @@ function B.radius(g)
  return ({0,0,10,23})[g.temper+1]
 end
 function B.title(g)
+ if g.bossName then return g.bossName end
  if not g.path then return g.species end
  local prefix=g.path=="Dawn" and ({"Sun","Solar","Radiant"}) or ({"Dusk","Lunar","Eclipse"})
  return prefix[g.stage].." "..g.species

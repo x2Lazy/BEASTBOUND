@@ -3,14 +3,26 @@ function W.build(origin,parent)
  require(script.Parent.Landscape).build(parent)
  require(script.Parent.Landmarks)(parent)
  origin+=Vector3.new(0,.65,0)
+ local surface=require(game.ReplicatedStorage.BeastboundShared.Footing)
+ local function floorAt(x,z)
+  return surface(origin.X+x,origin.Z+z,0)-origin.Y
+ end
  local rng=Random.new(9123)
  local function p(name,size,pos,color,material,shape) local a=Instance.new(shape or "Part");a.Name=name;a.Size=size;a.Position=origin+pos;a.Anchored=true;a.Color=color;a.Material=material or Enum.Material.Grass;a.Parent=parent;return a end
  -- The flat plaza keeps a continuous grass foundation while terrain streams.
  local bed=p("Oakheart meadow",Vector3.new(204,2,204),Vector3.new(0,-origin.Y-1.08,0),Color3.fromRGB(86,153,58),Enum.Material.Grass)
  bed.CanQuery=false;bed.CanTouch=false
  local grass=Color3.fromRGB(91,145,65);local stone=Color3.fromRGB(113,122,125);local wood=Color3.fromRGB(91,64,43)
- for _,z in ipairs({-1990,1990}) do p("Border ridge",Vector3.new(3200,150,20),Vector3.new(0,125,z),stone,Enum.Material.Slate) end
- for _,x in ipairs({-1590,1590}) do p("Border ridge",Vector3.new(20,150,4000),Vector3.new(x,125,0),stone,Enum.Material.Slate) end
+ -- Terrain is the visible perimeter. Short invisible segments avoid oversized parts.
+ for _,side in {-1,1} do
+  for i=-2,1 do
+   for _,axis in {true,false} do
+    local part=p("World boundary",axis and Vector3.new(800,300,4) or Vector3.new(4,300,1000),
+     axis and Vector3.new(i*800+400,110,side*1992) or Vector3.new(side*1592,110,i*1000+500),stone)
+    part.Transparency=1;part.CastShadow=false
+   end
+  end
+ end
  for _,axis in ipairs({true,false}) do p("Kingdom road",axis and Vector3.new(310,.2,18) or Vector3.new(18,.2,310),Vector3.new(0,-.9,0),Color3.fromRGB(166,143,100),Enum.Material.Ground) end
  for _,x in ipairs({-32,32}) do for _,z in ipairs({-32,32}) do
  local function room(tag,w,h,d,dx,dy,dz,color,material)
@@ -44,9 +56,12 @@ function W.build(origin,parent)
 
  for _,side in ipairs({-1,1}) do local roof=p("Roof",Vector3.new(12,1.2,19),Vector3.new(x+side*5,13,z),Color3.fromRGB(111,52,39),Enum.Material.WoodPlanks);roof.CFrame*=CFrame.Angles(0,0,-side*.45) end
  end end
- for i=1,12 do local a=i*math.pi/6;p("Ancient arena pillar",Vector3.new(6,18,6),Vector3.new(400+math.cos(a)*55,8,400+math.sin(a)*55),stone,Enum.Material.Cobblestone) end
- p("Arena floor",Vector3.new(100,.3,100),Vector3.new(400,-.8,400),Color3.fromRGB(155,145,119),Enum.Material.Cobblestone)
- local portal=p("Frostfall portal",Vector3.new(12,17,2),Vector3.new(0,8,650),Color3.fromRGB(110,180,255),Enum.Material.Neon);portal.CanCollide=false;portal.CanQuery=false;local prompt=Instance.new("ProximityPrompt");prompt.ActionText="World locked";prompt.ObjectText="Frostfall · future world";prompt.Parent=portal
+ for i=1,12 do
+  local a=i*math.pi/6
+  local x,z=400+math.cos(a)*55,400+math.sin(a)*55
+  p("Ancient arena pillar",Vector3.new(6,20,6),Vector3.new(x,floorAt(x,z)+8,z),stone,Enum.Material.Cobblestone)
+ end
+ local portal=p("Frostfall portal",Vector3.new(12,17,2),Vector3.new(0,floorAt(0,650)+8,650),Color3.fromRGB(110,180,255),Enum.Material.Neon);portal.CanCollide=false;portal.CanQuery=false;local prompt=Instance.new("ProximityPrompt");prompt.ActionText="World locked";prompt.ObjectText="Frostfall · future world";prompt.Parent=portal
  local lighting=game:GetService("Lighting");lighting.ClockTime=14;lighting.Brightness=2;lighting.Ambient=Color3.fromRGB(100,112,125);lighting.OutdoorAmbient=Color3.fromRGB(145,150,160);local atmosphere=Instance.new("Atmosphere");atmosphere.Density=.22;atmosphere.Haze=1.1;atmosphere.Color=Color3.fromRGB(210,229,245);atmosphere.Parent=lighting
  -- Raise the scenery above the template floor and soften the skyline around Oakheart.
  local V,C=Vector3.new,Color3.fromRGB
@@ -131,10 +146,11 @@ function W.build(origin,parent)
   end
  end
  local function tree(x,z,h,autumn)
-  p("Oak",V(2,h,2),V(x,h/2-1.25,z),bark,M.Wood)
+  local y=floorAt(x,z)
+  p("Oak",V(2,h+2,2),V(x,y+h/2-1,z),bark,M.Wood)
   for j=1,4 do
    local a=j*2.1
-   local pos=V(x+math.cos(a)*3,h+j*1.45-3,z+math.sin(a)*3)
+   local pos=V(x+math.cos(a)*3,y+h+j*1.45-3,z+math.sin(a)*3)
    local crown=detail("Canopy",V(10,8,10),pos,autumn and C(175+j*16,78+j*17,39) or C(43+j*12,96+j*13,68),M.Grass)
    crown.Shape=Enum.PartType.Ball
   end
@@ -155,7 +171,7 @@ function W.build(origin,parent)
   local r=rng:NextNumber(14,150)
   local x,z=math.cos(a)*r,math.sin(a)*r
   if outsideCamp(x,z) and math.abs(x)>10 and math.abs(z)>10 then
-   local pos=V(x,-.65,z)
+   local pos=V(x,floorAt(x,z)+.2,z)
    local bush=detail("Fern",V(2.6,1.5,2),pos,C(57,121,63),M.Grass)
    bush.Shape=Enum.PartType.Ball
    for j=1,3 do
@@ -164,28 +180,18 @@ function W.build(origin,parent)
    end
   end
  end
- for i=1,38 do
-  local a=math.pi*2*i/38
-  local h=rng:NextNumber(66,205)
-  local center=V(math.sin(a)*880,-1,math.cos(a)*880)
-  local mountain=detail("Distant ridge",V(192,h,195),center,C(85,107,124),M.Slate)
-  mountain.CFrame*=CFrame.Angles(.4,a,.55)
-  if h>146 then
-   detail("Snow line",V(77,68,75),center+V(0,h*.52,0),C(227,236,232),M.Snow).CFrame*=CFrame.Angles(.44,a,.6)
-  end
- end
  for i=1,12 do
   local a=i*math.pi/6
   local x,z=-325+math.sin(a)*22,-324+math.cos(a)*22
   tree(x,z,26,false)
-  local bloom=detail("Spirit crystal",V(2,8,2),V(x+3,2,z+2),C(102,222,198),M.Neon)
+  local bloom=detail("Spirit crystal",V(2,8,2),V(x+3,floorAt(x+3,z+2)+2,z+2),C(102,222,198),M.Neon)
   bloom.CFrame*=CFrame.Angles(.2,a,.24)
  end
  for i=1,8 do
   local x=-300+i*4.5
   local h=rng:NextNumber(6,16)
-  p("Broken colonnade",V(4,h,4),V(x,h/2-1,357),stone,M.Cobblestone)
-  detail("Moss cap",V(5,1,5),V(x,h-.6,357),grass,M.Grass)
+  p("Broken colonnade",V(4,h,4),V(x,floorAt(x,357)+h/2-1,357),stone,M.Cobblestone)
+  detail("Moss cap",V(5,1,5),V(x,floorAt(x,357)+h-.6,357),grass,M.Grass)
  end
  local spawn=workspace:FindFirstChildWhichIsA("SpawnLocation",true)
  if spawn and spawn.Name=="SpawnLocation" then

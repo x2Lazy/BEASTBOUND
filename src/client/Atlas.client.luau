@@ -13,7 +13,7 @@ local function syncVisibility() screen.Enabled=not hud:GetAttribute("Welcome") e
 hud:GetAttributeChangedSignal("Welcome"):Connect(syncVisibility)
 syncVisibility()
 local V,U,D=Vector2.new,UDim2.fromScale,UDim2.fromOffset
-local ink,cream,gold,sea=Color3.fromHex("10172C"),Color3.fromHex("FFF4DA"),Color3.fromHex("F4CD86"),Color3.fromHex("70E8BD")
+local ink,cream,gold,sea=Color3.fromHex("0B1024"),Color3.fromHex("FFF4DA"),Color3.fromHex("F4CD86"),Color3.fromHex("70E8BD")
 local function box(parent,name,pos,size,color,kind)
  local f=Instance.new(kind or "Frame")
  f.Name=name;f.BackgroundColor3=color;f.BorderSizePixel=0;f.Position=pos;f.Size=size;f.Parent=parent
@@ -22,13 +22,14 @@ local function box(parent,name,pos,size,color,kind)
 end
 local function rim(f,c,r)
  local stroke=Instance.new("UIStroke",f);stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
- stroke.Color=c;stroke.Thickness=1.4
+ stroke.Color=c;stroke.Thickness=1.2
+ if f:IsA("TextButton") then require(game.ReplicatedStorage.BeastboundShared.Filigree).bevel(f,stroke) end
  Instance.new("UICorner",f).CornerRadius=UDim.new(0,r or 7)
 end
 local function label(parent,name,pos,size,c,max)
  local l=box(parent,name,pos,size,ink,"TextLabel")
  l.BackgroundTransparency=1;l.Text=name;l.TextColor3=c;l.TextScaled=true;l.TextWrapped=true
- l.Font=Enum.Font.GothamBold
+ l.Font=Enum.Font.BuilderSansBold
  Instance.new("UITextSizeConstraint",l).MaxTextSize=max
  return l
 end

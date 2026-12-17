@@ -8,13 +8,13 @@ local Art=require(script.Parent.Artwork)
 local function card(p,name,x,y,w,h,c,kind)
  local a=Instance.new(kind or "Frame")
  a.Name=name;a.Position=U(x,y);a.Size=U(w,h);a.BackgroundColor3=H(c);a.BorderSizePixel=0
- Instance.new("UICorner",a).CornerRadius=UDim.new(0,16)
- local st=Instance.new("UIStroke",a);st.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;st.Color=H("54948A");st.Thickness=1.4
- local g=Instance.new("UIGradient",a);g.Rotation=70;g.Color=ColorSequence.new(H("FFFFFF"),H("B1C9D1"))
+ Instance.new("UICorner",a).CornerRadius=UDim.new(0,9)
+ local st=Instance.new("UIStroke",a);st.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;st.Color=H("8E9BC6");st.Thickness=1.4
+ require(RS.Filigree).bevel(a,st)
  a.Parent=p;return a
 end
 local function title(p,s,x,y,w,h,c)
- local l=Instance.new("TextLabel",p);l.BackgroundTransparency=1;l.Text=s;l.Font=Enum.Font.GothamBlack
+ local l=Instance.new("TextLabel",p);l.BackgroundTransparency=1;l.Text=s;l.Font=Enum.Font.BuilderSansBold
  l.TextScaled=true;l.TextWrapped=true;l.TextColor3=H(c or "FFFFFF")
  l.Size=U(w,h);l.Position=U(x,y)
  Instance.new("UITextSizeConstraint",l).MaxTextSize=26

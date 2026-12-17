@@ -1,3 +1,4 @@
+local surface=require(game.ReplicatedStorage.BeastboundShared.Footing)
 local F=require(script.Parent.Facets)
 local A=require(game.ReplicatedStorage.BeastboundShared.Atlas)
 local V=Vector3.new
@@ -33,7 +34,7 @@ local function decorate(obj)
  if zone==4 or zone==7 or zone~=1 and rng:NextNumber()>.39 then return end
  local dry=zone==5 or zone==6
  local sc=math.clamp(obj.Size.Y/17,.68,1.52)
- seen[obj]=F.place(dry and acacia or oak,folder,p+V(0,obj.Size.Y*.02,0),Vector3.one*sc,rng:NextNumber(0,6.28))
+ seen[obj]=F.place(dry and acacia or oak,folder,V(p.X,surface(p.X,p.Z,p.Y-obj.Size.Y*.5)-.45,p.Z),Vector3.one*sc,rng:NextNumber(0,6.28))
 end
 root.ChildRemoved:Connect(function(obj)
  local item=seen[obj]
@@ -44,7 +45,7 @@ root.ChildAdded:Connect(decorate)
 for _,obj in root:GetChildren() do decorate(obj) end
 local clusters={}
 local function patch(x,z,h,scale,dry)
- local item=F.place(dry and dune or garden,folder,V(x,h,z),Vector3.one*scale,rng:NextNumber(0,6.28))
+ local item=F.place(dry and dune or garden,folder,V(x,surface(x,z,h)-.15,z),Vector3.one*scale,rng:NextNumber(0,6.28))
  if item then
   item.CastShadow=false;table.insert(clusters,item)
  end
@@ -109,7 +110,7 @@ local function dress(id)
   local tree=i%3==0 or (not dry and i%4==1)
   local source=tree and (dry and acacia or oak) or (dry and dune or garden)
   local size=tree and seed:NextNumber(.87,2.2) or seed:NextNumber(.7,1.7)
-  local o=F.place(source,lakeFolder,V(x,y-.45,z),V(size,size,size),a)
+  local o=F.place(source,lakeFolder,V(x,surface(x,z,y)-.45,z),V(size,size,size),a)
   if o then o.Color=Color3.new(1,1,1):Lerp(tint,.63);o.CastShadow=tree and not light end
  end
 end
@@ -133,7 +134,7 @@ local function grove(cx,cz,light)
   local tree=i%3==1
   local source=tree and (dry and acacia or oak) or (dry and dune or garden)
   local k=rand:NextNumber(.6,tree and 2.35 or 1.8)
-  local ob=F.place(source,pack,V(x,h-.4,z),V(k,k*rand:NextNumber(.85,1.55),k),rand:NextNumber(0,6.28))
+  local ob=F.place(source,pack,V(x,surface(x,z,h)-.4,z),V(k,k*rand:NextNumber(.85,1.55),k),rand:NextNumber(0,6.28))
   if ob then
    ob.CastShadow=tree and not light
    ob.Color=Color3.fromHex(h>74 and "BBD3F8" or i%5==0 and "FFCF89" or "D7FDF1")

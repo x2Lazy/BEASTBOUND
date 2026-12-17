@@ -1,3 +1,6 @@
+local Instinct=require(game.ReplicatedStorage.BeastboundShared.Instinct)
+local WildMotion=require(script.Parent.WildMotion)
+local Radiance=require(script.Parent.Radiance)
 local Run=game:GetService("RunService")
 local RS=game:GetService("ReplicatedStorage")
 local Tween=game:GetService("TweenService")
@@ -6,6 +9,7 @@ local world=workspace:WaitForChild("BeastboundRuntime")
 local choreograph=require(script.Parent.Choreography)
 local Resonance=require(script.Parent.Resonance)
 local performancePose=require(script.Parent.PerformancePose)
+local Astral=require(script.Parent.Astral)
 local Veil=require(script.Parent.Veil)
 local colors=require(RS.BeastboundShared.Config).Colors
 local rigs={}
@@ -60,7 +64,8 @@ local function rank(camera)
  end
  for _,r in pairs(rigs) do if not r.want then drop(r) end end
 end
-local frameCost=1/60
+local nearby={}
+local lastEye
 local player=game.Players.LocalPlayer
 local originalShadows=game.Lighting.GlobalShadows
 player:GetAttributeChangedSignal("ReducedFX"):Connect(function()
@@ -70,7 +75,7 @@ end)
 local function register(m)
  if rigs[m] or not m:IsA("Model") or not m:GetAttribute("CreatureRig") then return end
  local root=m:WaitForChild("Root",5);if not root or not m.Parent or rigs[m] then return end
- local r={form=m:GetAttribute("Form"),root=root,cf=root.CFrame,parts={},phase=0,speed=0,scale=m:GetAttribute("Scale") or 1};rigs[m]=r
+ local r={style=Instinct[m.Name],form=m:GetAttribute("Form"),root=root,cf=root.CFrame,parts={},phase=0,speed=0,scale=m:GetAttribute("Scale") or 1};rigs[m]=r;nearby[m]=r
  local function add(p) if p:IsA("BasePart") and p:GetAttribute("Rest") then if r.full or r.hidden then p.LocalTransparencyModifier=1 end;r.proxyGroups=nil;r.parts[p]={cf=p:GetAttribute("Rest"),group=p:GetAttribute("Group")} end end
  for _,p in ipairs(m:GetChildren()) do add(p) end
  r.add=m.ChildAdded:Connect(add)
@@ -82,7 +87,7 @@ world.ChildRemoved:Connect(function(m)
  local r=rigs[m]
  if not r then return end
  r.add:Disconnect();r.remove:Disconnect()
- drop(r);rigs[m]=nil
+ drop(r);rigs[m]=nil;nearby[m]=nil
 end)
 world.ChildAdded:Connect(function(m) task.spawn(register,m) end);for _,m in ipairs(world:GetChildren()) do task.spawn(register,m) end
 -- Keep plate ownership on the server. Cull overlapping labels only on this client.
@@ -117,18 +122,24 @@ end
 local nextPlate=0
 local bodies,transforms={},{}
 Run.RenderStepped:Connect(function(dt)
- frameCost+=(math.min(dt,.09)-frameCost)*.04
  local camera=workspace.CurrentCamera
  if not camera then return end
  table.clear(bodies);table.clear(transforms)
  local now=workspace:GetServerTimeNow()
- if now>=nextPlate then nextPlate=now+.14;plates(camera);rank(camera) end
+ if now>=nextPlate or not lastEye or (lastEye-camera.CFrame.Position).Magnitude>20 then
+  nextPlate=now+.14;lastEye=camera.CFrame.Position
+  plates(camera);rank(camera)
+  table.clear(nearby)
+  for m,r in pairs(rigs) do
+   if not r.hidden or (r.root.Position-lastEye).Magnitude<250 then nearby[m]=r end
+  end
+ end
  local installed=false
  local eye=camera.CFrame.Position
  local screen=camera.ViewportSize
  dt=math.min(dt,.1)
- for m,r in pairs(rigs) do
-  if not m.Parent then drop(r);rigs[m]=nil;continue end
+ for m,r in pairs(nearby) do
+  if not m.Parent then drop(r);rigs[m]=nil;nearby[m]=nil;continue end
   local distance=(r.root.Position-eye).Magnitude
   if distance>(light and 135 or 245) then
    drop(r);r.want=false
@@ -142,7 +153,7 @@ Run.RenderStepped:Connect(function(dt)
    for p in pairs(r.parts) do if p.Parent then p.LocalTransparencyModifier=0 end end
   end
   local target=r.root.CFrame;local old=r.cf.Position
-  if distance>38 then
+  if distance>28 and not m:GetAttribute("RiseAt") then
    local pixel=camera:WorldToViewportPoint(target.Position)
    local size=screen
    if pixel.Z<0 or pixel.X< -100 or pixel.Y< -100 or pixel.X>size.X+100 or pixel.Y>size.Y+100 then
@@ -160,11 +171,14 @@ Run.RenderStepped:Connect(function(dt)
    end
   end
   r.elapsed=(r.elapsed or 0)+dt
-  if r.elapsed<(distance>205 and .22 or distance>96 and .12 or distance>52 and .065 or 0) then continue end
+  local recall=m:GetAttribute("RecallAt")
+  local stamp=m:GetAttribute("AttackAt")
   local riseAt=m:GetAttribute("RiseAt")
+  local busy=recall or now-(stamp or -20)<2 or now-(riseAt or -20)<3.4
+  if not busy and r.elapsed<(distance>185 and .083 or distance>105 and .044 or distance>78 and .028 or 0) then continue end
   local arrival=riseAt and now-riseAt or 10
-  local flying=(r.form=="dragon" or r.form=="bird" or r.form=="insect") and m:GetAttribute("Activity")~="Sleeping"
-  if arrival>=1.6 and not flying and not r.full and distance>(light and 42 or frameCost>.026 and 65 or 96) then
+  local flying=r.style and r.style.medium=="Sky" and m:GetAttribute("Activity")~="Sleeping"
+  if not busy and not flying and not r.full and distance>180 then
    -- A rigid silhouette at range avoids per-joint work and shadow invalidations.
    if r.lastFar~=target then
     local base=target*CFrame.new(0,-1.7*r.scale,0)
@@ -173,16 +187,26 @@ Run.RenderStepped:Connect(function(dt)
     end
     r.lastFar=target
    end
-   r.cf=target;r.elapsed=0;continue
+   r.cf=target;r.filtered=target;r.elapsed=0;continue
   end
   r.lastFar=nil
   local dt=math.min(r.elapsed,.25);r.elapsed=0
-  if (target.Position-old).Magnitude>35 then r.cf=target else r.cf=r.cf:Lerp(target,1-math.exp(-18*dt)) end
+  if (target.Position-old).Magnitude>35 then r.cf=target;r.filtered=target else
+   local follow=1-math.exp(-dt*(busy and 24 or 19))
+   r.filtered=(r.filtered or r.cf):Lerp(target,follow)
+   r.cf=r.cf:Lerp(r.filtered,follow)
+  end
   local d=r.cf.Position-old;local speed=Vector3.new(d.X,0,d.Z).Magnitude/math.max(dt,.001);r.speed+=(math.min(speed,30)-r.speed)*(1-math.exp(-9*dt));local gait=math.clamp(r.speed/7,0,1);r.phase+=dt*r.speed*(m.Name=="Bear" and 1.24 or m.Name=="Fox" and 1.89 or 1.55)
-  local sc=r.scale;local base=r.cf*CFrame.new(0,-1.7*sc,0);local age=now-(m:GetAttribute("AttackAt") or -100);local strike,shift=0,0
+  local sc=r.scale;local base=r.cf*CFrame.new(0,-1.7*sc,0);local age=now-(stamp or -100);local strike,shift=0,0
   local elapsed=now-(m:GetAttribute("ReactAt") or -10)
   local reaction=m:GetAttribute("Reaction")
   local color=colors[m:GetAttribute("Element")] or Color3.fromHex("B3C7FF")
+  if m:GetAttribute("LeadSeal") and distance<80 and (arrival>=0 and arrival<.6 and not r.gate or recall and not r.farewell) then
+   r.gate=true;r.farewell=recall
+   local offset=workspace.CurrentCamera.CFrame.LookVector
+   local radius=math.clamp(13.8*sc,11,25)
+   Astral.portal(base.Position+Vector3.yAxis*radius*.41+offset*radius*.19,radius,recall and .93 or 1.94,recall,color)
+  end
   if arrival<1.6 then
    if not r.seal and arrival>=0 then r.seal=Veil.open(base.Position,sc,color,m:GetAttribute("Element"),m:GetAttribute("Exalted")) end
    local t=math.clamp((arrival-.21)/1.08,0,1)
@@ -191,6 +215,19 @@ Run.RenderStepped:Connect(function(dt)
    gait=0
   end
   if r.seal then r.seal(arrival);if arrival>=1.6 then r.seal=nil end end
+  if r.style then
+   if arrival<r.style.duration then base*=WildMotion.enter(r.style,arrival,sc);gait=0 end
+   if recall then
+    local u=math.clamp((now-recall)/.9,0,1)
+    if not r.recalled then
+     r.recalled=true;Radiance.wave(base.Position,color,3.5*sc,.68,false)
+    end
+    local fade=u*u*(3-2*u)
+    local arc=math.sin(math.pi*u)
+    base*=CFrame.new(0,(arc*.67-9*fade)*sc,arc*.44)*CFrame.Angles(-.42*arc,fade*r.style.side*2.6,0)
+    gait=0
+   end
+  end
   local form=r.form
   local beat,amp=0,0
   if flying then
@@ -239,9 +276,17 @@ Run.RenderStepped:Connect(function(dt)
   local bob=(math.sin(r.phase*2)*.066*gait+breath*.038*(1-gait)+rise)*sc
   local recoil=math.clamp(1-(now-(m:GetAttribute("HitAt") or -10))/.24,0,1)
   local activity=m:GetAttribute("Activity")
+  if r.style then
+   base*=WildMotion.life(r,activity,now,dt,gait<.1 and not busy)
+   if r.style.medium=="Water" then
+    local wave=now*r.style.pace*3.4
+    base*=CFrame.new(0,sc*(.39+.22*math.sin(wave)),0)*CFrame.Angles(.12*math.cos(wave),.19*math.sin(wave),.1*math.sin(wave+.4))
+    gait=0
+   end
+  end
   local down=activity=="Sleeping" and .8 or (activity=="Drinking" or activity=="Foraging" or activity=="Feeding") and .52 or 0
   r.down=(r.down or 0)+(down-(r.down or 0))*math.min(dt*5,1)
-  local pose=r.full and choreograph(r,m,activity,age,wind,action,now,dt)
+  local pose=r.style and choreograph(r,m,activity,age,wind,action,now,dt)
   if pose then
    base*=CFrame.new(0,pose[1]*sc,0)*CFrame.Angles(0,0,pose[3]*.35)
   elseif activity=="Sleeping" then base*=CFrame.new(0,-.62*sc,0)*CFrame.Angles(0,0,.14) end
@@ -269,7 +314,7 @@ Run.RenderStepped:Connect(function(dt)
     local j=tonumber(g:sub(5))
     local drag=motion and motion.sway*math.sin(j*.39)*math.min(j,5)*.43 or 0
     off*=CFrame.new((math.sin(now*3-j*.52)*.115*j+drag)*sc,math.sin(now*2-j*.28)*sc*.09,0)*CFrame.Angles(0,drag*.14,0)
-   elseif g=="tail" then local pivot=Vector3.new(0,2,1.8)*sc;off*=CFrame.new(pivot)*CFrame.Angles(0,math.sin(os.clock()*2+r.phase*.3)*(m.Name=="Fox" and .42 or .2)+(motion and motion.sway or 0),0)*CFrame.new(-pivot)
+   elseif g=="tail" then local pivot=Vector3.new(0,2,1.8)*sc;off*=CFrame.new(pivot)*CFrame.Angles(0,math.sin(now*(r.style and r.style.medium=="Water" and 5 or 2)+r.phase*.3)*(r.style and r.style.medium=="Water" and .62 or m.Name=="Fox" and .42 or .2)+(motion and motion.sway or 0),0)*CFrame.new(-pivot)
    elseif g and g:sub(1,4)=="wing" then
     local side=tonumber(g:sub(5))
     local pivot=CFrame.new(.78*side*sc,2.48*sc,0)

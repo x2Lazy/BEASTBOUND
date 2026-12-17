@@ -15,17 +15,17 @@ local function send(a,b)
  end
  remote:FireServer(a,b)
 end
-local function style(o,color) o.BackgroundColor3=color or Color3.fromHex("283454");local c=Instance.new('UICorner');c.CornerRadius=UDim.new(0,8);c.Parent=o;local st=Instance.new('UIStroke');st.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;st.Color=Color3.fromRGB(12,18,29);st.Thickness=1;st.Color=Color3.fromRGB(73,99,120);st.Parent=o
+local function style(o,color) o.BackgroundColor3=color or Color3.fromHex("1B2441");local c=Instance.new('UICorner');c.CornerRadius=UDim.new(0,8);c.Parent=o;local st=Instance.new('UIStroke');st.ApplyStrokeMode=Enum.ApplyStrokeMode.Border;st.Color=Color3.fromRGB(12,18,29);st.Thickness=1;st.Color=Color3.fromRGB(73,99,120);st.Parent=o
  F.bevel(o,st)
 end
 local function frame(parent,size,pos,color) local f=Instance.new('Frame');f.Size=size;f.Position=pos;style(f,color);f.Parent=parent;return f end
-local function label(parent,t,size,pos) local l=Instance.new('TextLabel');l.Size=size;l.Position=pos;l.BackgroundTransparency=1;l.Text=t;l.TextColor3=Color3.new(1,1,1);l.Font=Enum.Font.GothamBold;l.TextScaled=true;l.TextWrapped=true;l.Parent=parent;return l end
-local function button(parent,t,size,pos,fn,color) local b=Instance.new('TextButton');b.Size=size;b.Position=pos;b.Text=t;b.TextColor3=Color3.new(1,1,1);b.Font=Enum.Font.GothamBlack;b.TextStrokeColor3=Color3.fromHex('08262E');b.TextStrokeTransparency=.87;b.TextScaled=true;b.TextWrapped=true;Instance.new('UITextSizeConstraint',b).MaxTextSize=15;style(b,color or Color3.fromHex("354A7A"));b.Parent=parent;b.Activated:Connect(fn);return b end
+local function label(parent,t,size,pos) local l=Instance.new('TextLabel');l.Size=size;l.Position=pos;l.BackgroundTransparency=1;l.Text=t;l.TextColor3=Color3.new(1,1,1);l.Font=Enum.Font.BuilderSansBold;l.TextScaled=true;l.TextWrapped=true;l.Parent=parent;return l end
+local function button(parent,t,size,pos,fn,color) local b=Instance.new('TextButton');b.Size=size;b.Position=pos;b.Text=t;b.TextColor3=Color3.new(1,1,1);b.Font=Enum.Font.BuilderSansBold;b.TextStrokeColor3=Color3.fromHex('08262E');b.TextStrokeTransparency=.87;b.TextScaled=true;b.TextWrapped=true;Instance.new('UITextSizeConstraint',b).MaxTextSize=15;style(b,color or Color3.fromHex("333F68"));b.Parent=parent;b.Activated:Connect(fn);return b end
 local function active() return state and state.creatures[state.active] end
 local function slots() local g=active();return g and (g.slots or {'Bolt','Burst','Mend','Rush'}) or {} end
 -- Companion HUD. Keep every displayed stat tied to the latest server snapshot.
-local ink=Color3.fromHex("10172C")
-local gold=Color3.fromHex("FFD275")
+local ink=Color3.fromHex("0B1024")
+local gold=Color3.fromHex("FFD692")
 local frost=Color3.fromHex("CCD8ED")
 local hud=frame(gui,UDim2.fromOffset(316,174),UDim2.fromOffset(14,12),ink)
 F.trim(hud)
@@ -35,7 +35,7 @@ local function edge(o,color)
  stroke.Thickness=1
  stroke.Color=color
 end
-local card=Color3.fromHex("283454")
+local card=Color3.fromHex("1B2441")
 local sea=Color3.fromHex("67EAC3")
 local rim=Color3.fromHex("777FB5")
 hud.BackgroundColor3=card
@@ -141,6 +141,7 @@ end
 local bar=frame(gui,UDim2.new(.86,0,0,112),UDim2.new(.5,0,1,-12),ink)
 bar.AnchorPoint=Vector2.new(.5,1)
 edge(bar,gold)
+F.trim(bar,gold)
 local limit=Instance.new('UISizeConstraint',bar)
 limit.MaxSize=Vector2.new(840,112)
 local reactions=frame(bar,UDim2.new(1,0,0,41),UDim2.fromOffset(0,-47),ink)
@@ -379,7 +380,10 @@ local function drawJournal()
  fill.BackgroundColor3=accent
  Instance.new('UICorner',fill)
  preview.mastery=g.mastery or 0
- preview.info=field(page,string.format('%d skill points     •     %d mastery',g.points,g.mastery or 0),.03,.66,.94,.062,gold,16)
+ preview.info=field(page,string.format('%d SP  •  %d mastery',g.points,g.mastery or 0),.02,.66,.47,.062,gold,15)
+ button(page,'Train  •  '..(state.training or 0)..' pts',UDim2.fromScale(.45,.08),UDim2.fromScale(.51,.651),function()
+  inspected=index;mode='Train';rebuild()
+ end,ink:Lerp(accent,.45))
  field(page,(g.moonlit and 'Moonlit  •  ' or '')..g.genes.rarity..(g.genes.mutation and '  •  Mutant' or '')..'   /   '..math.round(g.genes.size*100)..'% size    •    Seed '..g.seed,.04,.74,.92,.048,frost,12)
  local inParty=table.find(party,index)
  local action=button(page,isActive and 'View powers' or 'Set lead',UDim2.fromScale(isActive and .38 or .26,.128),UDim2.fromScale(.025,.835),function()
@@ -451,7 +455,7 @@ local effects={
   bleed="Bleed over 4s",dash="Strike and gain speed",hybrid="Combine both elements",strike="Direct damage"
  }
 local function constellation(g)
- local view=frame(content,UDim2.new(.72,0,1,-45),UDim2.fromOffset(0,43),Color3.fromRGB(8,29,37))
+ local view=frame(content,UDim2.new(.72,0,1,-45),UDim2.fromOffset(0,43),Color3.fromHex("080D21"))
  view.Name='Constellation'
  view.ClipsDescendants=true
  view.Active=true
@@ -459,6 +463,9 @@ local function constellation(g)
  canvas.Name='Sky'
  canvas.Size=UDim2.fromOffset(1880,1880)
  canvas.BackgroundTransparency=1
+ local astral=require(script.Parent.Astral)
+ astral.art(canvas,"disc",.5,.5,.79,.14)
+ astral.art(canvas,"rim",.5,.5,.96,.18)
  local scale=Instance.new('UIScale',canvas)
  local center=Vector2.new(940,940)
  local function render()
@@ -530,7 +537,11 @@ local function constellation(g)
    points[id]=pt
    local prev=points[n.requires] or center
    local open=not n.requires or g.nodes[n.requires]
-   line(prev,pt,open and colors[i]:Lerp(gold,.45) or Color3.fromRGB(52,73,94),open and 4 or 2)
+   local mid=(prev+pt)*.5
+   local tone=chosen==id and gold or open and colors[i]:Lerp(frost,.35) or Color3.fromHex("455577")
+   if open then line(prev,pt,tone:Lerp(ink,.7),7) end
+   line(prev,pt,tone,open and 3 or 2)
+   F.line(canvas,UDim2.fromOffset(mid.X,mid.Y),UDim2.fromOffset(8,8),tone,0,45)
   end
  end
  local core=frame(canvas,UDim2.fromOffset(136,136),UDim2.fromOffset(872,872),ink)
@@ -577,19 +588,26 @@ local function constellation(g)
    local known=g.nodes[id]
    local available=not n.requires or g.nodes[n.requires]
    local tint=known and colors[i]:Lerp(ink,.22) or available and colors[i]:Lerp(ink,.61) or ink
-   local b=button(canvas,'',UDim2.fromOffset(102,82),UDim2.fromOffset(pt.X-51,pt.Y-41),function()
+   local b=button(canvas,'',UDim2.fromOffset(66,66),UDim2.fromOffset(pt.X-33,pt.Y-33),function()
     if not moved then chosen=id;rebuild() end
    end,tint)
    b.Name=id
-   F.line(b,UDim2.fromOffset(12,12),UDim2.fromOffset(7,7),known and sea or available and gold or rim,.04,45)
-   if chosen==id then F.trim(b) end
+   b:FindFirstChildOfClass('UICorner').CornerRadius=UDim.new(1,0)
+   if available or chosen==id then
+    local wheel=astral.art(b,"rim",.5,.5,1.42,chosen==id and 1 or .62)
+    if wheel and chosen==id and not P:GetAttribute("StillUI") then
+     game:GetService("TweenService"):Create(wheel,TweenInfo.new(19,Enum.EasingStyle.Linear,Enum.EasingDirection.In,-1),{Rotation=360}):Play()
+    end
+   end
    edge(b,chosen==id and gold or known and frost or colors[i])
    local glyph=Instance.new('Frame',b)
    glyph.BackgroundTransparency=1
-   glyph.Position=UDim2.fromOffset(39,10)
+   glyph.Position=UDim2.fromOffset(21,21)
    glyph.Size=UDim2.fromOffset(24,24)
    drawIcon(glyph,n.kind,available and gold or colors[i]:Lerp(frost,.38))
-   field(b,n.name,.04,.46,.92,.48,available and Color3.new(1,1,1) or frost,15)
+   local text=field(b,n.name,-.47,1.13,1.94,.46,available and Color3.new(1,1,1) or frost,16)
+   text.TextStrokeTransparency=.25
+   text.TextStrokeColor3=ink
    local assigned=table.find(g.slots or {},id)
    if assigned then field(b,tostring(assigned),.07,.04,.24,.25,gold,16) end
    if n.bonus then edge(b,known and sea or gold) end
@@ -673,7 +691,7 @@ local function guide()
    end,confirm==path and Color3.fromRGB(40,132,119) or nil)
   end
  else
-  field(content,'Levels 1–3 never attack first.   •   Q to talk to rangers.',.02,.82,.96,.07,gold,16)
+  field(content,'Fenroth • Timberwood    /    Azuron • Stonepeak    /    Weaken bosses to 20% and press B.',.02,.82,.96,.07,gold,16)
   field(content,g and g.path and B.title(g)..'   /   Stage '..g.stage..' of 3' or 'Dismiss your active companion at level 15 to choose Dawn or Dusk here.',.02,.9,.96,.06,frost,14)
  end
 end
@@ -697,13 +715,36 @@ rebuild=function()
   return
  end
  if not g then g={nodes={},points=0,species='Wolf',level=1} end
+ if mode=='Train' and state and state.creatures[editing] then
+  local pet=state.creatures[editing]
+  field(content,'TRAIN   /   '..C.Bestiary.title(pet)..'    •    '..(state.training or 0)..' points    •    '..(state.crowns or 0)..' crowns',.03,.015,.94,.095,gold,21)
+  local rows={{'skill','Skill tree','+1 skill point',3},{'speed','Speed','+3% movement',2},{'agility','Agility','Faster turns and 2.5% shorter dodge cooldown',2},{'vitality','Vitality','+8 max HP',2}}
+  for i,row in ipairs(rows) do
+   local k=row[1]
+   local y=.14+(i-1)*.148
+   local full=k~='skill' and (pet[k] or 0)>=10
+   local level=k=='skill' and pet.points..' SP' or (pet[k] or 0)..' / 10'
+   field(content,row[2]..'    '..level,.05,y,.6,.064,sea,17)
+   field(content,row[3],.05,y+.063,.6,.053,frost,14)
+   local ok=not state.summoned and not full and (state.training or 0)>=row[4]
+   button(content,full and 'Max' or state.summoned and 'Recall first' or 'Spend '..row[4]..' pts',UDim2.fromScale(.28,.105),UDim2.fromScale(.68,y),function()
+    if ok then send('Train',{index=editing,seed=pet.seed,stat=k}) end
+   end,ok and Color3.fromHex('186B66') or ink)
+  end
+  button(content,'View powers',UDim2.fromScale(.42,.105),UDim2.fromScale(.05,.76),function() mode='Tree';chosen=nil;rebuild() end)
+  button(content,'Duel nearby player',UDim2.fromScale(.43,.105),UDim2.fromScale(.52,.76),function()
+   panel.Visible=false;send('Spar')
+  end)
+  field(content,'Duels use your summoned lead. Both players must join within 30 studs. Tap again to cancel.',.04,.895,.92,.078,frost,13)
+  return
+ end
  if mode=='Inventory' then
  drawJournal()
  else
  constellation(g)
  local n=chosen and Paths.node(g,chosen)
  local sheet=frame(content,UDim2.fromScale(.255,.98),UDim2.fromScale(.743,.01),ink)
- edge(sheet,gold:Lerp(ink,.6))
+ edge(sheet,gold:Lerp(ink,.3));F.trim(sheet,gold)
  local function cycle(step)
   if previewOnly then return end
   inspected=(editing-1+step)%#state.creatures+1
@@ -711,7 +752,7 @@ rebuild=function()
  end
  button(sheet,'‹',UDim2.fromScale(.16,.108),UDim2.fromScale(.025,.025),function() cycle(-1) end)
  button(sheet,'›',UDim2.fromScale(.16,.108),UDim2.fromScale(.815,.025),function() cycle(1) end)
- field(sheet,previewOnly and 'Preview' or '#'..editing..'  '..g.species..'\n'..g.points..' SP',.19,.02,.62,.118,gold,15)
+ field(sheet,previewOnly and 'Preview' or '#'..editing..'  '..(g.bossName or g.species)..'\n'..g.points..' SP',.19,.02,.62,.118,gold,15)
  local function assign(i,id)
   if not state.summoned then send('Equip',{index=editing,seed=g.seed,slot=i,id=id}) end
  end
@@ -740,9 +781,21 @@ rebuild=function()
   field(sheet,'Equipped powers',.06,.16,.88,.09,frost,17)
   for i,id in ipairs(g.slots or {'Bolt','Burst','Mend','Rush'}) do
    local n=Paths.node(g,id)
-   button(sheet,i..'   '..(n and n.name or id),UDim2.fromScale(.87,.105),UDim2.fromScale(.065,.27+(i-1)*.12),function()
+   local power=n or C.Powers[id]
+   local tint=({gold,Color3.fromHex("FF9992"),sea,Color3.fromHex("AFB9FF")})[i]
+   local row=button(sheet,'',UDim2.fromScale(.87,.105),UDim2.fromScale(.065,.27+(i-1)*.12),function()
     if n then chosen=id;rebuild() end
-   end,ink:Lerp(C.Colors[g.element] or frost,.18))
+   end,ink:Lerp(tint,.12))
+   edge(row,tint:Lerp(ink,.52))
+   local icon=Instance.new("Frame",row)
+   icon.BackgroundTransparency=1;icon.AnchorPoint=Vector2.one*.5
+   icon.Size=UDim2.fromOffset(24,24);icon.Position=UDim2.fromScale(.135,.5)
+   drawIcon(icon,n and n.kind or id,tint)
+   field(row,power and (power.name or id) or id,.24,.09,.59,.44,tint,15).TextXAlignment=Enum.TextXAlignment.Left
+   if power then
+    field(row,power.cost..' energy  ·  '..power.cd..'s',.24,.55,.7,.31,frost,12).TextXAlignment=Enum.TextXAlignment.Left
+   end
+   field(row,tostring(i),.83,.09,.13,.42,gold,13)
   end
   field(sheet,'Drag to pan  •  Scroll to zoom\nGold edges mark personal powers.\nAllies rotate learned skills.',.06,.76,.88,.21,gold,13)
  end
@@ -971,7 +1024,7 @@ local function badge(key)
  Art.add(conversation,key,UDim2.fromScale(.027,.026),UDim2.fromScale(.072,.175))
 end
 local function ranger(kind,data)
- if kind=='PracticeEnd' then closeTalk();notify(data);return end
+ if kind=='PracticeEnd' then closeTalk();if data~='' and data~='You won! Well played.' then notify(data) end;return end
  panel.Visible=false;conversation.Visible=true;gui:SetAttribute('Talking',true);bar.Visible=false
  for _,v in ipairs(conversation:GetChildren()) do if v:IsA('GuiObject') then v:Destroy() end end
  F.trim(conversation,gold)
@@ -979,11 +1032,11 @@ local function ranger(kind,data)
  badge(duel and 'Bolt' or 'Journal')
  field(conversation,duel and ('ROUND '..data.round..'    /    '..data.mine..'   '..data.hp..' HP      vs      '..data.pet..'   '..data.rival..' HP') or data.name..'   /   '..string.upper(data.kind)..'     •     '..data.standing..'   '..data.trust..'    /    REP '..data.rep,.115,.04,.84,.18,gold,17)
  field(conversation,data.text,.04,.23,.92,.16,frost,16)
- field(conversation,duel and (data.name..' prepares '..data.move..'   •   Strike beats Feint, Feint beats Guard, Guard beats Strike') or (data.pet and data.pet..'    •    Training '..data.rank..' / 20    •    Friendly duel available' or 'Scouting for a new partner'),.04,.41,.92,.21,Color3.new(1,1,1),15)
+ field(conversation,data.pvp and ('Against '..data.name..'   •   Strike beats Feint, Feint beats Guard, Guard beats Strike') or duel and (data.name..' prepares '..data.move..'   •   Strike beats Feint, Feint beats Guard, Guard beats Strike') or (data.pet and data.pet..'    •    Training '..data.rank..' / 20    •    Friendly duel available' or 'Scouting for a new partner'),.04,.41,.92,.21,Color3.new(1,1,1),15)
  local actions=duel and {'Strike','Guard','Feint','Leave'} or data.pet and {'Quest','Duel','Hint','Release','Leave'} or {'Quest','Hint','Leave'}
  for i,a in ipairs(actions) do
   button(conversation,a=='Quest' and data.quest or a=='Release' and 'Set free' or a,UDim2.fromScale(.94/#actions-.012,.235),UDim2.fromScale(.036+(i-1)*.94/#actions,.675),function()
-   send('Ranger',{action=a,id=data.id,round=data.round})
+   send(data.pvp and 'SparMove' or 'Ranger',{action=a,id=data.id,round=data.round})
    if a=='Leave' and not duel then closeTalk() end
   end,i==1 and Color3.fromRGB(30,115,104) or nil)
  end
@@ -1048,6 +1101,7 @@ remote.OnClientEvent:Connect(function(kind,s,book)
  end
  if state and state.active~=s.active then inspected=nil end;state=s;local g=active();updateHud(s,g);if s.message then notify(s.message) end;local sig=g and (tostring(s.research and s.research.enabled)..':'..tostring(s.active)..':'..tostring(g.charm)..':'..#s.creatures..':'..g.points..':'..g.level..':'..g.xp..':'..tostring(g.path)..':'..tostring(s.summoned)..':'..table.concat(s.party or {},',')..':'..tostring((s.lockUntil or 0)>workspace:GetServerTimeNow())..':'..table.concat(slots(),',')) or 'empty';local view=inspected and s.creatures[inspected]
  if view then sig..='/'..view.seed..'/'..view.points..'/'..table.concat(view.slots or {},',') end
+ sig..='/'..tostring(s.training)..'/'..tostring(s.crowns)
  if sig~=signature then signature=sig;if panel.Visible then rebuild() end elseif preview and preview.info and g and (not inspected or inspected==s.active) and preview.mastery~=(g.mastery or 0) then preview.mastery=g.mastery or 0;preview.info.Text=string.format('%d skill points     •     %d mastery',g.points,preview.mastery) end end)
 local mouse=P:GetMouse();mouse.Button1Down:Connect(function() if gui:GetAttribute("Welcome") or gui:GetAttribute("Pack") or conversation.Visible or bond or panel.Visible or gui:GetAttribute("MapOpen") then return end;local m=mouse.Target and mouse.Target:FindFirstAncestorOfClass('Model');if m and m:GetAttribute('WildIndex') then selected=m:GetAttribute('WildIndex');notify('Target: '..m.Name) end end)
 Input.InputBegan:Connect(function(i,processed) if processed or gui:GetAttribute("Welcome") or gui:GetAttribute("Pack") or conversation.Visible or gui:GetAttribute("MapOpen") then return end;local k=i.KeyCode.Name;if bond then

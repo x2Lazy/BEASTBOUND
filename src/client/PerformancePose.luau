@@ -1,3 +1,5 @@
+local motion=require(script.Parent.WildMotion)
+local styles=require(game.ReplicatedStorage.BeastboundShared.Instinct)
 -- Time in seconds relative to server contact. Pose columns are lift, pitch,
 -- advance, bank, neck, jaw, wing sweep and front-leg tuck.
 local Moves=require(game.ReplicatedStorage.BeastboundShared.Signatures)
@@ -91,6 +93,10 @@ local function sample(r,m,age,wind,action,elapsed,reaction,arrival,aim)
  pose.root=C(lean*sc,h*sc,-slide*sc)*A(tilt,yaw,bank)+r.cf:VectorToObjectSpace(step)
  pose.neck=neck;pose.jaw=jaw;pose.wing=wing;pose.tuck=tuck;pose.sway=sway
  pose.slide=slide;pose.bank=bank;pose.air=dodge or kind=="Dive" or kind=="Rain"
+ if casting and not dodge then
+  motion.attack(styles[m.Name],age,wind,p[3]+p[4],action,pose,sc)
+  if action=="Cast" then motion.cast(m:GetAttribute("CastKind"),pose,age,wind,sc) end
+ end
  return pose
 end
 return sample
