@@ -27,7 +27,7 @@ function C.box(p,x,y,w,h,color,button)
  if ok and mask then
   a.BackgroundTransparency=1;a.ImageContent=Content.fromObject(mask)
   a.ImageColor3=H(color);a.ScaleType=Enum.ScaleType.Slice
-  a.SliceCenter=Rect.new(16,16,48,48);a.SliceScale=.75
+  a.SliceCenter=Rect.new(16,16,48,48);a.SliceScale=.48
  else
   a.BackgroundColor3=H(color);Instance.new("UICorner",a).CornerRadius=UDim.new(0,12)
  end
@@ -47,7 +47,7 @@ function C.button(p,s,x,y,w,h,fn,primary)
  local b=C.box(p,x,y,w,h,primary and theme.gold or theme.surface,true)
  b.Name=s;b.AutoButtonColor=false
  local glow=Instance.new("UIGradient",b)
- glow.Color=ColorSequence.new(H("FFFFFF"),H(primary and "FFB88C" or "ADB2CC"));glow.Rotation=78
+ glow.Color=ColorSequence.new(H("FFFFFF"),H(primary and "E6AE70" or "8382B7"));glow.Rotation=78
  local border=Instance.new("UIStroke",b);border.Color=H(primary and "FFF4C0" or "7886A8");border.Transparency=primary and .19 or .62
 
  local l=C.text(b,s,.05,.12,.9,.76,21,primary and theme.ink or theme.paper)
@@ -74,7 +74,7 @@ function C.mount(gui,remote)
  root.SelectionGroup=true
  for _,d in {"Up","Down","Left","Right"} do root["SelectionBehavior"..d]=Enum.SelectionBehavior.Stop end
  local state={title=true,ready=false,remote=remote}
- local views={Home=require(script.Parent.Home),Settings=require(script.Parent.Settings),Credits=require(script.Parent.Credits),Pause=require(script.Parent.Pause),Results=require(script.Parent.Results)}
+ local views={Home=require(script.Parent.Home),Settings=require(script.Parent.Settings),Credits=require(script.Parent.Credits),Pause=require(script.Parent.Pause)}
  local current
  local function resize()
   local narrow=root.AbsoluteSize.X<root.AbsoluteSize.Y
@@ -103,7 +103,8 @@ function C.mount(gui,remote)
   require(script.Parent.Horizon)(root,name=="Home" and 0 or .44)
   local panel=C.box(root,0,0,1,1,theme.ink);panel.Name=name;panel.AnchorPoint=Vector2.one*.5
   Instance.new("UISizeConstraint",panel).MaxSize=Vector2.new(600,712)
-  local grad=Instance.new("UIGradient",panel);grad.Color=ColorSequence.new(H("FFFFFF"),H("797EA8"));grad.Rotation=68
+  local grad=Instance.new("UIGradient",panel);grad.Color=ColorSequence.new(H("FFFFFF"),H("545582"));grad.Rotation=52
+  require(game.ReplicatedStorage.BeastboundShared.Filigree).trim(panel,H(theme.gold))
   local trim=Instance.new("UIStroke",panel);trim.Color=H(theme.gold);trim.Transparency=.5
   state.panel=panel;resize()
   local scale=Instance.new("UIScale",panel);scale.Scale=.96;tween(scale,.2,{Scale=1})
@@ -132,12 +133,14 @@ function C.mount(gui,remote)
   end
   if k==Enum.KeyCode.P or k==Enum.KeyCode.ButtonY or (k==Enum.KeyCode.ButtonB and current) then C.pause() end
  end)
+ local toast=require(script.Parent.Results)(C,layer)
  local subtitle=C.text(layer,"",.19,.72,.62,.065,20)
  subtitle.Visible=false;subtitle.BackgroundColor3=H(theme.ink);subtitle.BackgroundTransparency=.08
  subtitle.TextXAlignment=Enum.TextXAlignment.Center
  local serial=0
  state.show("Home")
  remote.OnClientEvent:Connect(function(kind,s)
+  if kind=="Loot" then toast(s);return end
   if kind=="SkillCue" and P:GetAttribute("Subtitles") and not current then
    serial+=1
    local id=serial
@@ -149,9 +152,6 @@ function C.mount(gui,remote)
   if s.creatures and not state.ready then
    state.ready=true;state.returning=#s.creatures>0
    if current=="Home" then state.show("Home") end
-  end
-  if not current and s.message and (s.message:match("^Victory") or s.message:match("^Creature defeated")) then
-   state.result=s.message;state.show("Results")
   end
  end)
  -- Take ownership only during onboarding. Restore the camera before the first world input.

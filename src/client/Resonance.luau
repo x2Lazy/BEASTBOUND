@@ -93,40 +93,6 @@ local function spires(pos,r,c,count,life,angle)
   tween(p,life*.5,{Size=V(.05,.1,.05),CFrame=frame*C(0,h*1.5,0),Transparency=1},life*.45)
  end
 end
--- Stagger the crest, lift and falling debris so the attack reads in three beats.
-local function aftermath(mouth,aim,c,d)
- local delta=(aim-mouth)*V(1,0,1)
- local forward=delta.Magnitude>.05 and delta.Unit or Vector3.zAxis
- local across=forward:Cross(Y)
- local r=d.radius
- if d.kind=="Dive" or d.kind=="Orbit" then
-  for j=1,3 do
-   task.delay(.074*j,function()
-    local center=aim-forward*(3-j)*1.28+Y*.15
-    local side=j%2==0 and -1 or 1
-    strand(center-across*side*1.8,center+across*side*1.8,.48,c,.31,3)
-    orb(center,1.1,c,.28)
-   end)
-  end
- elseif d.kind=="Rain" or d.kind=="Breath" then
-  task.delay(.1,function()
-   strand(aim+Y*11,aim+Y*.2,.72,c,.36)
-   fracture(aim+Y*.17,r,c,5,.41)
-  end)
- else
-  task.delay(.12,function() orbit(aim+Y*.24,r*1.14,c,.47,.05,14,-2,.24) end)
- end
- for i=1,6 do
-  local a=tau*i/6+d.id*.23
-  local dir=V(math.cos(a),0,math.sin(a))
-  local pos=aim+Y*.22+dir*.7
-  local v=part(C(pos),V(.16,.38,.19),i%2==0 and c or d.tint,.71)
-  local top=pos+dir*r*.56+Y*(1+i%3)
-  tween(v,.23,{CFrame=C(top)*A(i,1,2)})
-  T:Create(v,TweenInfo.new(.4,Enum.EasingStyle.Quad,Enum.EasingDirection.In,0,false,.24),
-   {CFrame=C(pos+dir*r)*A(4,i,1),Transparency=1}):Play()
- end
-end
 function Fx.arrive(pos,sc,c,element,rare)
  if not visible(pos) then return end
  local r=math.clamp(sc*3.25,2.4,7)
@@ -157,13 +123,73 @@ function Fx.arrive(pos,sc,c,element,rare)
   end
  end)
 end
+local Astral=require(script.Parent.Astral)
+local styles=require(RS.BeastboundShared.Instinct)
+local motifs={"slow","dash","execute","reflect","strike","area","burn","double","bleed","weaken","expose","heal","drain","hybrid","energy"}
+local dyes={heal="5CFFBD",shield="66CEFF",reflect="CDA5FF",burn="FF863D",bleed="FA5B92",slow="8DF1FF",energy="FFE784",cleanse="B4FFFF",hybrid="BC80FF"}
+function Fx.pattern(kind,from,to,c,tier)
+ if not visible(from) then return end
+ local color=dyes[kind] and Color3.fromHex(dyes[kind]):Lerp(c,.23) or c
+ local r=2.45+math.min(tier or 1,14)*.12
+ if low() then orb(to,r,color,.36);return end
+ local side=workspace.CurrentCamera.CFrame.RightVector
+ local floor=to-Y*1.25
+ if kind=="heal" or kind=="cleanse" then
+  orbit(floor,r*.65,color,.82,.08,14,6,4)
+  if kind=="heal" then
+   strand(to-Y,to+Y,.31,color,.6);strand(to-side,to+side,.31,color,.6)
+  else R.wave(floor,color,r*1.6,.54,true) end
+ elseif kind=="shield" or kind=="reflect" then
+  orbit(to,r,color,.86,1.58,18,4,0)
+  if kind=="shield" then orb(to,2*r,color,.82)
+  else orbit(to,r*.85,white,.51,-.83,14,-5,0) end
+ elseif kind=="haste" or kind=="retreat" then
+  local axis=workspace.CurrentCamera.CFrame.LookVector*(kind=="haste" and 1 or -1)
+  for j=-2,2 do local start=to+side*j*.58;strand(start,start+axis*(6-math.abs(j)),.26,color,.41,j*.42) end
+ elseif kind=="energy" then
+  for j=1,8 do
+   local p=part(C(to+side*math.cos(j*tau/8)*r+Y*math.sin(j*tau/8)*r),Vector3.one*.32,color,.47,Enum.PartType.Ball)
+   tween(p,.39,{Position=to,Size=Vector3.one*.05})
+  end
+  task.delay(.33,function() orb(to,r,color,.3) end)
+ elseif kind=="area" then
+  fracture(floor,r,color,7,.62);R.wave(floor,color,r*2,.63,true)
+ elseif kind=="execute" or kind=="burn" then
+  local h=kind=="execute" and 12 or 7
+  strand(floor+Y*h,floor,1,color,.44)
+  orbit(floor,r*.7,color,.68,.07,17,8,h*.73)
+  if kind=="burn" then spires(floor,r*.6,color,6,.6,.36) end
+ elseif kind=="double" or kind=="bleed" then
+  for j=-1,1 do
+   if j==0 and kind=="double" then continue end
+   task.delay((j+1)*(kind=="double" and .13 or .145),function()
+    local p=to+side*(j*.68)
+    local axis=Y+side*(kind=="double" and j or .68)
+    strand(p+axis*r,p-axis*r,.47,color,.28,1.45)
+    strand(p+axis*r,p-axis*r,.11,white,.18,1.45)
+   end)
+  end
+ elseif kind=="drain" then
+  for j=-1,1,2 do strand(to,from,.24,color,.64,j*3) end
+  local pulse=part(C(to),Vector3.one*.75,color,.47,Enum.PartType.Ball)
+  tween(pulse,.42,{Position=from,Transparency=.6})
+ elseif kind=="slow" then spires(floor,r,color,8,.78,.35)
+ elseif kind=="weaken" then orbit(to+Y*r,r,color,.7,-.15,16,-7,-r*1.5)
+ elseif kind=="expose" then R.fork(floor,color,r);orbit(to,r,white,.51,1.57,10,4,0)
+ elseif kind=="dash" then
+  for j=-1,1 do strand(from+side*j,to,.39,color,.39,j) end
+ elseif kind=="hybrid" then
+  for j=-1,1,2 do orbit(to+side*j*r*.67,r*.82,j==1 and color or gold,.72,j*.74,14,j*7,0) end
+ else strand(from,to,.54,color,.25);orb(to,r,color,.26) end
+end
 function Fx.cast(r,m,age,wind,action,color)
  local d=moves[m.Name]
  if not d or action=="Bite" or action=="Cast" or action=="Ultimate" or age<0 or age>=wind+.21 or wind<=0 then return end
  local aim=m:GetAttribute("Aim")
  if not aim or typeof(aim)~="Vector3" then return end
  local stamp=m:GetAttribute("AttackAt")
- local c=color:Lerp(d.tint,.28)
+ local boss=m:GetAttribute("BossName")
+ local c=boss=="Azuron" and Color3.fromHex("268AFF") or boss=="Fenroth" and Color3.fromHex("8CE7FF") or color:Lerp(d.tint,.28)
  local f=d.kind
  local dest=aim+Y*1.45
  local sc=r.scale
@@ -192,10 +218,22 @@ function Fx.cast(r,m,age,wind,action,color)
  end
  if age>=wind-.065 and r.release~=stamp then
   r.release=stamp
-  cue:Fire(m:GetAttribute("Element"),f,d.id,dest)
+  cue:Fire(m:GetAttribute("Element"),f,d.id,dest,boss)
   orb(dest,2.8,c,.34)
   if low() then strand(mouth,dest,.28,c,.25);return end
-  if #folder:GetChildren()<155 then aftermath(mouth,aim,c,d) end
+  if boss=="Azuron" then
+   R.blueFire(r,mouth,dest,aim,c)
+   return
+  elseif boss=="Fenroth" then
+   R.wave(aim,c,6,.58,false)
+   for i=-1,1 do strand(mouth+V(i,.6,0),dest+V(i,-.7,0),.3,c,.32,i*1.4) end
+   spires(aim,3,c,7,.64,-.36)
+   return
+  end
+  local style=styles[m.Name]
+  if style and #folder:GetChildren()<145 then
+   Fx.pattern(motifs[style.gesture],mouth,dest,c,style.trait)
+  end
   local n=5+d.id%4
   R.wave(aim,c,d.radius,.54,f=="Halo")
   if m:GetAttribute("Element")=="Lightning" then R.fork(aim,c,d.radius) end

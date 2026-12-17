@@ -1,3 +1,4 @@
+local surface=require(game.ReplicatedStorage.BeastboundShared.Footing)
 local A=require(game.ReplicatedStorage.BeastboundShared.Atlas)
 local T=workspace.Terrain
 local V,C,M=Vector3.new,Color3.fromRGB,Enum.Material
@@ -185,6 +186,7 @@ function L.build(parent)
   local y,water,path=A.sample(x,z)
   if path or water<8 or y>83 or x*x+z*z<160^2 or nearFeature(x,z) then continue end
   local zone=A.region(x,z)
+  y=surface(x,z,y)
   local h=rng:NextNumber(11,26)
   local pine=zone==4 or i%4==0
   if (zone==5 or zone==6) and i%5~=0 then continue end
@@ -201,9 +203,10 @@ function L.build(parent)
     if not pine then crown.Shape=Enum.PartType.Ball else crown.CFrame*=CFrame.Angles(0,j*.64,0) end
    end
    if i%3==0 then
-    local cap=part("Mushroom",V(2,.9,2),V(x+2,y+.72,z),zone==3 and C(107,234,220) or C(205,102,64),zone==3 and M.Neon or M.SmoothPlastic)
+    local soil=surface(x+2,z,y)
+    local cap=part("Mushroom",V(2,.9,2),V(x+2,soil+.72,z),zone==3 and C(107,234,220) or C(205,102,64),zone==3 and M.Neon or M.SmoothPlastic)
     cap.Shape=Enum.PartType.Ball
-    part("Stem",V(.55,1.6,.55),V(x+2,y-.14,z),C(213,194,144))
+    part("Stem",V(.55,1.6,.55),V(x+2,soil-.14,z),C(213,194,144))
    end
   end
  end

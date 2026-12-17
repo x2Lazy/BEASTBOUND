@@ -4,8 +4,8 @@ local H=Color3.fromHex
 local Tween=game:GetService("TweenService")
 function F.wash(o)
  local g=o:FindFirstChildOfClass("UIGradient") or Instance.new("UIGradient",o)
- g.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,H("FFFFFF")),ColorSequenceKeypoint.new(.47,H("E4E9FC")),ColorSequenceKeypoint.new(1,H("929BC7"))})
- g.Rotation=92
+ g.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,H("FFFFFF")),ColorSequenceKeypoint.new(.26,H("ECEFFF")),ColorSequenceKeypoint.new(1,H("8081AB"))})
+ g.Rotation=79
  return g
 end
 function F.line(parent,position,size,color,transparency,angle)
@@ -28,13 +28,16 @@ end
 function F.bevel(o,stroke)
  local grad=F.wash(o)
  local edge=Instance.new("UIGradient",stroke)
- edge.Rotation=90;edge.Color=ColorSequence.new(H("FFFBD7"),H("9489CA"))
+ edge.Rotation=52
+ edge.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,H("FFF2C9")),ColorSequenceKeypoint.new(.33,H("FFFDF9")),ColorSequenceKeypoint.new(.66,H("7774A8")),ColorSequenceKeypoint.new(1,H("E0DCFF"))})
  if not o:IsA("TextButton") then return end
  o.AutoButtonColor=false
  local function sheen(isOver,down)
   Tween:Create(grad,TweenInfo.new(.16),{Offset=Vector2.new(0,down and -.35 or isOver and .35 or 0)}):Play()
   Tween:Create(stroke,TweenInfo.new(.16),{Transparency=isOver and 0 or .18,Thickness=isOver and 2 or 1}):Play()
  end
+ o.SelectionGained:Connect(function() sheen(true) end)
+ o.SelectionLost:Connect(function() sheen(false) end)
  o.MouseEnter:Connect(function() sheen(true) end)
  o.MouseLeave:Connect(function() sheen(false) end)
  o.MouseButton1Down:Connect(function() sheen(true,true) end)

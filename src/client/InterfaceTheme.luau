@@ -1,4 +1,4 @@
 return {
- ink="10172C",surface="26314F",paper="FFF4DD",gold="FFCC78",dim="CBD1EA",danger="FF897D",
+ ink="0B1024",surface="273357",paper="FFF4DD",gold="FFD692",dim="CFDCF5",danger="FF897D",
  groups={"Music","SFX","UI","Ambience","Voice"},
 }

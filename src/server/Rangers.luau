@@ -148,6 +148,7 @@ function Rangers.start(ctx)
   local result=draw and "Clash! Both lose 8." or win and action.." beats "..d.move.."!" or d.move.." beats "..action.."."
   if d.hp<=0 or d.rival<=0 then
    guild.record(d)
+   if d.hp>0 and d.rival==0 then ctx.award(d.p,d.s,"Ranger",d.n.pet.g.species) end
    api.finish(d,d.hp==d.rival and "A draw! Good match." or d.hp>0 and "You won! Well played." or "I won this time. Rematch?")
    return
   end

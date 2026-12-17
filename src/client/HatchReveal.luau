@@ -16,7 +16,7 @@ return function(gui,g,index)
  local card=Instance.new("TextButton")
  card.Name="FirstLight";card.Text="";card.AutoButtonColor=false
  card.AnchorPoint=Vector2.new(.5,.5);card.Position=UDim2.fromScale(.5,.43)
- card.Size=UDim2.fromScale(.82,.7);card.BackgroundColor3=hex("091426")
+ card.Size=UDim2.fromScale(.82,.7);card.BackgroundColor3=hex("0B1024")
  card.ZIndex=30;card.Parent=gui
  Instance.new("UISizeConstraint",card).MaxSize=Vector2.new(420,402)
  Instance.new("UICorner",card).CornerRadius=UDim.new(0,20)
@@ -30,6 +30,8 @@ return function(gui,g,index)
   Instance.new("UITextSizeConstraint",b).MaxTextSize=size
   return b
  end
+ local crown=require(script.Parent.Astral).art(card,"rim",.5,.39,.61,.73)
+ if crown then crown.ZIndex=31;Instance.new("UIAspectRatioConstraint",crown) end
  local title=text(.04,.075,"A NEW BOND",color,17)
  local name=text(.635,.10,"",hex("FFF4DB"),30)
  local detail=text(.748,.08,"",color,16)
@@ -63,11 +65,11 @@ return function(gui,g,index)
   if not reduced then
    cam.CFrame=CFrame.lookAt(target+Vector3.new(-.2,.34,-1).Unit*dst*1.35,target)
    motion(cam,.72,{CFrame=finish})
-   card.BackgroundColor3=color:Lerp(hex("091426"),.62)
-   motion(card,.85,{BackgroundColor3=hex("091426")})
+   card.BackgroundColor3=color:Lerp(hex("0B1024"),.62)
+   motion(card,.85,{BackgroundColor3=hex("0B1024")})
   end
   title.Text=string.upper(g.genes.rarity)..(g.genes.mutation and "   ✦   MUTANT" or "")
-  name.Text=g.species
+  name.Text=g.bossName or g.species
   detail.Text=g.element.."  /  "..g.trait.."    •    2 skill points"
   footer.Text=string.format("%s%s chance   •   %s mutation chance\nJournal #%d   /   Tap to close",
    g.moonlit and "Moonlit   " or "",string.format("%.2f%%",H.odds(g.genes.rank,g.moonlit)),

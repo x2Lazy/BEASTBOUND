@@ -1,3 +1,4 @@
+local surface=require(game.ReplicatedStorage.BeastboundShared.Footing)
 -- Decorative landmarks live beside the camp route. Paths remain traversable.
 local A=require(game.ReplicatedStorage.BeastboundShared.Atlas)
 local V,M,H=Vector3.new,Enum.Material,Color3.fromHex
@@ -19,6 +20,14 @@ local function build(parent)
    p.CanCollide=solid;p.CanQuery=solid;p.CanTouch=false;p.CastShadow=size.Magnitude>6
    p.Size=size;p.Material=mat or M.Slate;p.Color=col
    p.CFrame=CFrame.new(origin+pos)*CFrame.Angles(0,yaw or 0,tilt or 0)
+   if solid then
+    local base=p.CFrame*V(0,-size.Y/2,0)
+    local extra=base.Y-surface(base.X,base.Z,y)+1
+    if extra>0 then
+     p.Size+=V(0,extra,0)
+     p.CFrame*=CFrame.new(0,-extra/2,0)
+    end
+   end
    if round then p.Shape=Enum.PartType.Ball end
    p.Parent=folder;return p
   end

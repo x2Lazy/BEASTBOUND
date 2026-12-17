@@ -16,15 +16,17 @@ return function(hud,send)
  end
  local function label(parent,x,y,w,h,size)
   local f=box(parent,x,y,w,h,"FFFFFF","TextLabel")
-  f.BackgroundTransparency=1;f.Font=Enum.Font.GothamBold;f.TextSize=size
+  f.BackgroundTransparency=1;f.Font=Enum.Font.BuilderSansBold;f.TextSize=size
   f.TextColor3=Color3.fromHex("EDF5FF");f.TextXAlignment=Enum.TextXAlignment.Left
   f.TextTruncate=Enum.TextTruncate.AtEnd;f.Text=""
   return f
  end
- local panel=box(hud,0,181,276,152,"101C36")
+ local panel=box(hud,0,181,276,152,"0B1024")
  panel.Name="Formation";panel.Visible=false;panel.BackgroundTransparency=.08
- local line=Instance.new("UIStroke",panel);line.Color=Color3.fromHex("567BA1")
- local switch=box(panel,4,4,268,30,"243959","TextButton")
+ local line=Instance.new("UIStroke",panel);line.Color=Color3.fromHex("968CC4")
+ local switch=box(panel,4,4,268,30,"28365C","TextButton")
+ local enamel=require(game.ReplicatedStorage.BeastboundShared.Filigree)
+ enamel.wash(panel);enamel.wash(switch)
  switch.Name="Cycle";switch.Text="";switch.Activated:Connect(cycle)
  local heading=label(switch,9,0,222,30,13)
  heading.TextColor3=Color3.fromHex("FFE3A2")
@@ -32,7 +34,7 @@ return function(hud,send)
  local rows={}
  for i=1,4 do
   local y=37+(i-1)*27
-  local row=box(panel,10,y,256,25,"101C36")
+  local row=box(panel,10,y,256,25,"0B1024")
   row.BackgroundTransparency=1
   local name=label(row,0,0,126,18,12)
   local role=label(row,129,0,62,18,11)

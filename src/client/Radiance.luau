@@ -205,6 +205,48 @@ function R.breath(r,origin,goal,c,life)
   end
  end)
 end
+-- Blue fire fans out into the marked area. The jaw can move, the endpoint cannot.
+function R.blueFire(r,origin,goal,floor,c)
+ if not allowed(origin) or (goal-origin).Magnitude<.1 then return end
+ local p=anchor(origin,.85)
+ local glow=light(p,c,14)
+ local stamp=r.gather
+ local jets={}
+ for i=0,6 do
+  local a,b=point(p,Vector3.zero),point(p,Vector3.zero)
+  local beam=arc(p,a,b,c,.15)
+  beam.Color=ColorSequence.new(i==0 and white or Color3.fromHex("95FAFF"),i==0 and Color3.fromHex("60E8FF") or Color3.fromHex("143BFF"))
+  beam.Transparency=NumberSequence.new(i==0 and .05 or .32,i==0 and .2 or .88)
+  jets[i+1]={a,b,beam}
+ end
+ stage(origin,.7,.55)
+ animate(p,.85,function(u)
+  local src=r.gather==stamp and r.socket or origin
+  if (src-origin).Magnitude>7 then src=origin end
+  local delta=goal-src
+  if delta.Magnitude<.1 then return end
+  p.Position=src
+  local look=CFrame.lookAt(Vector3.zero,delta)
+  local size=math.min(1,u*13+.18,(1-u)*3.4)
+  glow.Brightness=size*2
+  for j,t in ipairs(jets) do
+   local core=j==1
+   local f=look*A(0,0,j*tau/6+u*3)
+   local length=delta.Magnitude*math.min(1,.38+u*10)*(core and 1 or .88+.12*math.sin(j*9+u*32))
+   local wave=math.sin(35*u+2*j)
+   t[1].CFrame=f*C(core and 0 or .19,0,0)*A(0,1.15,0)
+   t[2].CFrame=f*C(core and 0 or (1.95+.55*wave)*size,0,-length)*A(0,2,0)
+   t[3].CurveSize0=length*.28;t[3].CurveSize1=length*.28
+   t[3].Width0=(core and .64 or .42)*size
+   t[3].Width1=(core and 1.2 or 1.65+.58*wave)*size
+  end
+ end)
+ R.wave(floor,c,5.8,.69,false)
+ local pool=anchor(goal,.91)
+ local impact=light(pool,c,13)
+ spray(pool,c,20,17)
+ animate(pool,.91,function(u) impact.Brightness=3*(1-u)^2 end)
+end
 function R.fork(pos,c,r)
  if not allowed(pos) then return end
  local p=anchor(pos,.31)

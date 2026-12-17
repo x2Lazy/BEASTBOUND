@@ -3,6 +3,15 @@ local Rig=require(game.ReplicatedStorage.BeastboundShared.PreviewRig)
 return function(ui,p,s)
  local t=ui.theme
  local narrow=p.Parent.AbsoluteSize.X<p.Parent.AbsoluteSize.Y
+ if not narrow then
+  local halo=require(script.Parent.Astral).art(p.Parent,"rim",.753,.5,.71,.48)
+  if halo then
+   Instance.new("UIAspectRatioConstraint",halo).AspectRatio=1
+   if not game.Players.LocalPlayer:GetAttribute("StillUI") then
+    game:GetService("TweenService"):Create(halo,TweenInfo.new(90,Enum.EasingStyle.Linear,Enum.EasingDirection.In,-1),{Rotation=360}):Play()
+   end
+  end
+ end
  local vp=Instance.new("ViewportFrame",narrow and p or p.Parent)
  vp.BackgroundTransparency=1
  vp.Position=narrow and UDim2.fromScale(.62,.01) or UDim2.fromScale(.49,.1)
